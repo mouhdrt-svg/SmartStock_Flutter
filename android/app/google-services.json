@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "118518803293",
+    "project_id": "smartstock-9dc1f",
+    "storage_bucket": "smartstock-9dc1f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:118518803293:android:819124468d657a1d6b56b4",
+        "android_client_info": {
+          "package_name": "com.example.smartstock"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBc_11ToXGpL2p5g70DwbEZ5yz4OowBXpc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

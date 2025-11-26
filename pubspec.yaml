@@ -1,0 +1,47 @@
+name: smartstock
+description: "تطبيق إدارة المخزون الذكي SmartStock"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations: # لدعم التعريب
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  provider: ^6.0.0
+  fl_chart: ^0.68.0
+  intl: ^0.20.2
+  firebase_core: ^3.3.0
+  firebase_auth: ^5.2.0
+  cloud_firestore: ^5.0.0
+  google_generative_ai: ^0.4.7
+  image_picker: ^1.0.4  # لاختيار الصور والفيديو
+  file_picker: ^6.1.1   # لاختيار الملفات
+  path_provider: ^2.1.1 # للوصول للملفات
+  mime: ^1.0.4          # لمعرفة نوع الملف
+  qr_flutter: ^4.1.0
+  barcode_widget: ^2.0.4
+  mobile_scanner: ^4.0.0
+  http: ^1.1.0
+  # لتصدير PDF
+  pdf: ^3.10.8
+  # لتصدير Excel
+  excel: ^2.1.0
+  # لإدارة حفظ الملفات
+  universal_html: ^2.2.4 # يستخدم لتنزيل الملفات في بيئة الويب (Chrome)
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+  generate: true # لتوليد كود التعريب من ملفات ARB
+
+  assets:
+    - assets/images/profile.png.jpg
