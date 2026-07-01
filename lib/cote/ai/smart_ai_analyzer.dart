@@ -1,6 +1,7 @@
 // File: ai/smart_ai_analyzer.dart
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // 📦 استيراد جميع صفحات الأدوات
 // 📦 Importation de toutes les pages d'outils
@@ -15,6 +16,21 @@ import 'tools/stock_classifier_screen.dart';
 import 'tools/swot_analyzer_screen.dart';
 
 // ----------------------------------------------------------------------
+// 🔑 Helper global — toutes les screens l'utilisent pour lire la clé
+// 🔑 مساعد عام — كل الشاشات تستخدمه لقراءة مفتاح Gemini
+// ----------------------------------------------------------------------
+class GeminiKeyHelper {
+  static const String _prefKey = 'gemini_api_key';
+
+  /// Récupère la clé API Gemini depuis SharedPreferences.
+  /// Retourne une chaîne vide si aucune clé n'est enregistrée.
+  static Future<String> getApiKey() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_prefKey) ?? '';
+  }
+}
+
+// ----------------------------------------------------------------------
 // 💡 نموذج بيانات لأداة التحليل
 // 💡 Modèle de données pour l'outil d'analyse
 // ----------------------------------------------------------------------
@@ -24,7 +40,7 @@ class AnalyzerTool {
   final IconData icon;
   final Color color;
   final String routeName;
-  final String category; // إضافة الفئة // Ajout de la catégorie
+  final String category;
 
   const AnalyzerTool({
     required this.title,
@@ -42,7 +58,6 @@ class AnalyzerTool {
 // ----------------------------------------------------------------------
 final Map<String, List<AnalyzerTool>> categorizedTools = const {
   // === القسم 1: تحليل إستراتيجي 🧭 ===
-  // === Section 1: Analyse Stratégique 🧭 ===
   "Analyse Stratégique (Strategic Analysis)": [
     AnalyzerTool(
       title: "SWOT Analyzer",
@@ -71,7 +86,6 @@ final Map<String, List<AnalyzerTool>> categorizedTools = const {
   ],
 
   // === القسم 2: تحليل الأسباب والجودة ⚙️ ===
-  // === Section 2: Analyse des Causes et Qualité ⚙️ ===
   "Analyse des Causes et Qualité (Quality Tools)": [
     AnalyzerTool(
       title: "Ishikawa (Cause–Effect)",
@@ -100,7 +114,6 @@ final Map<String, List<AnalyzerTool>> categorizedTools = const {
   ],
 
   // === القسم 3: تحليل العمليات والمخاطر 🛡️ ===
-  // === Section 3: Analyse des Processus et des Risques 🛡️ ===
   "Analyse des Processus et des Risques (Process & Risk)": [
     AnalyzerTool(
       title: "AMDEC / FMEA AI",
@@ -145,6 +158,13 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
   late AnimationController _animationController;
   String _searchQuery = '';
 
+  // ------------------------------------------------------------------
+  // 🔑 API Key State
+  // ------------------------------------------------------------------
+  final TextEditingController _apiKeyController = TextEditingController();
+  bool _isObscured = true;
+  static const String _prefKey = 'gemini_api_key';
+
   @override
   void initState() {
     super.initState();
@@ -153,12 +173,35 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
       duration: const Duration(milliseconds: 300),
     );
     _animationController.forward();
+    _loadApiKey();
   }
 
   @override
   void dispose() {
     _animationController.dispose();
+    _apiKeyController.dispose();
     super.dispose();
+  }
+
+  // ------------------------------------------------------------------
+  // 💾 Charger la clé API depuis SharedPreferences
+  // ------------------------------------------------------------------
+  Future<void> _loadApiKey() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedKey = prefs.getString(_prefKey) ?? '';
+    if (savedKey.isNotEmpty) {
+      setState(() {
+        _apiKeyController.text = savedKey;
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 💾 Sauvegarder la clé API dans SharedPreferences
+  // ------------------------------------------------------------------
+  Future<void> _saveApiKey(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefKey, key);
   }
 
   @override
@@ -178,8 +221,6 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
         actions: [
-          // زر المعلومات
-          // Bouton d'information
           IconButton(
             icon: const Icon(Icons.info_outline),
             tooltip: 'Informations sur l\'application',
@@ -190,11 +231,9 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
       body: Column(
         children: [
           // 🔍 شريط البحث
-          // 🔍 Barre de recherche
           _buildSearchBar(),
 
           // 📜 المحتوى القابل للتمرير
-          // 📜 Contenu défilable
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24.0),
@@ -202,12 +241,10 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // 📝 العنوان الرئيسي والوصف
-                  // 📝 Titre principal et description
                   _buildHeader(),
                   const Divider(height: 40, color: Colors.white24),
 
                   // 🏗️ بناء الأقسام والأدوات
-                  // 🏗️ Construction des sections et des outils
                   ..._buildCategorizedTools(context),
                 ],
               ),
@@ -215,8 +252,6 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
           ),
         ],
       ),
-      // زر عائم للمساعدة
-      // Bouton flottant d'aide
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showHelpDialog(context),
         backgroundColor: const Color(0xFF2196F3),
@@ -228,7 +263,6 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
 
   // ----------------------------------------------------------------------
   // 🎯 شريط البحث
-  // 🎯 Barre de recherche
   // ----------------------------------------------------------------------
   Widget _buildSearchBar() {
     return Container(
@@ -257,8 +291,7 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
   }
 
   // ----------------------------------------------------------------------
-  // 📋 العنوان الرئيسي
-  // 📋 Titre principal
+  // 📋 العنوان الرئيسي — with Gemini API Key field on the right
   // ----------------------------------------------------------------------
   Widget _buildHeader() {
     return FadeTransition(
@@ -267,7 +300,9 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              // ─── Left: icon + text info ───────────────────────────
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -304,6 +339,11 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
                   ],
                 ),
               ),
+
+              const SizedBox(width: 20),
+
+              // ─── Right: Gemini API Key input ──────────────────────
+              _buildApiKeyField(),
             ],
           ),
           const SizedBox(height: 12),
@@ -317,15 +357,131 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
   }
 
   // ----------------------------------------------------------------------
-  // 🔨 دالة بناء الأقسام (العنوان + شبكة الأدوات)
-  // 🔨 Fonction de construction des sections (Titre + Grille d'outils)
+  // 🔑 Gemini API Key input widget
+  // ----------------------------------------------------------------------
+  Widget _buildApiKeyField() {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 200, maxWidth: 280),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Label
+          Row(
+            children: [
+              const Icon(Icons.vpn_key_outlined, size: 13, color: Color(0xFF90CAF9)),
+              const SizedBox(width: 5),
+              Text(
+                'Gemini API Key',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.blue.shade200,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+
+          // Input container
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _apiKeyController.text.isNotEmpty
+                    ? const Color(0xFF2196F3).withOpacity(0.6)
+                    : Colors.white.withOpacity(0.15),
+                width: 1.2,
+              ),
+            ),
+            child: TextField(
+              controller: _apiKeyController,
+              obscureText: _isObscured,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                letterSpacing: 1.2,
+              ),
+              onChanged: (value) {
+                _saveApiKey(value);
+                // Rebuild border color reactively
+                setState(() {});
+              },
+              decoration: InputDecoration(
+                hintText: 'AIza••••••••••••••••',
+                hintStyle: TextStyle(
+                  color: Colors.white.withOpacity(0.25),
+                  fontSize: 13,
+                  letterSpacing: 0.5,
+                ),
+                prefixIcon: const Icon(
+                  Icons.vpn_key_outlined,
+                  color: Color(0xFF90CAF9),
+                  size: 18,
+                ),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _isObscured ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    color: Colors.white38,
+                    size: 18,
+                  ),
+                  tooltip: _isObscured ? 'Afficher la clé' : 'Masquer la clé',
+                  onPressed: () {
+                    setState(() {
+                      _isObscured = !_isObscured;
+                    });
+                  },
+                ),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+              ),
+            ),
+          ),
+
+          // Status indicator
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(
+                _apiKeyController.text.isNotEmpty
+                    ? Icons.check_circle_outline
+                    : Icons.radio_button_unchecked,
+                size: 11,
+                color: _apiKeyController.text.isNotEmpty
+                    ? Colors.greenAccent.shade400
+                    : Colors.white24,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                _apiKeyController.text.isNotEmpty
+                    ? 'Clé configurée & sauvegardée'
+                    : 'Clé non configurée',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: _apiKeyController.text.isNotEmpty
+                      ? Colors.greenAccent.shade400
+                      : Colors.white24,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ----------------------------------------------------------------------
+  // 🔨 دالة بناء الأقسام
   // ----------------------------------------------------------------------
   List<Widget> _buildCategorizedTools(BuildContext context) {
     List<Widget> sections = [];
 
     categorizedTools.forEach((sectionTitle, toolsList) {
-      // تصفية الأدوات بناءً على البحث
-      // Filtrer les outils en fonction de la recherche
       final filteredTools = toolsList.where((tool) {
         return tool.title.toLowerCase().contains(_searchQuery) ||
             tool.description.toLowerCase().contains(_searchQuery);
@@ -333,8 +489,6 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
 
       if (filteredTools.isEmpty && _searchQuery.isNotEmpty) return;
 
-      // عنوان القسم
-      // Titre de la section
       sections.add(
         Padding(
           padding: const EdgeInsets.only(top: 20.0, bottom: 15.0),
@@ -378,8 +532,6 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
         ),
       );
 
-      // شبكة الأدوات
-      // Grille d'outils
       sections.add(_buildToolsGrid(context, filteredTools));
       sections.add(const SizedBox(height: 20));
     });
@@ -406,8 +558,7 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
   }
 
   // ----------------------------------------------------------------------
-  // 🏗️ بناء شبكة الأدوات
-  // 🏗️ Construction de la grille d'outils
+  // 🏗️ شبكة الأدوات
   // ----------------------------------------------------------------------
   Widget _buildToolsGrid(BuildContext context, List<AnalyzerTool> toolsList) {
     return GridView.builder(
@@ -427,8 +578,7 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
   }
 
   // ----------------------------------------------------------------------
-  // 🃏 بطاقة الأداة مع التحسينات
-  // 🃏 Carte d'outil avec améliorations
+  // 🃏 بطاقة الأداة
   // ----------------------------------------------------------------------
   Widget _buildToolCard(BuildContext context, AnalyzerTool tool, int index) {
     return TweenAnimationBuilder<double>(
@@ -437,10 +587,7 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
       builder: (context, value, child) {
         return Transform.scale(
           scale: value,
-          child: Opacity(
-            opacity: value,
-            child: child,
-          ),
+          child: Opacity(opacity: value, child: child),
         );
       },
       child: Container(
@@ -478,8 +625,6 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // العنوان والأيقونة
-                    // Titre et icône
                     Row(
                       children: [
                         Container(
@@ -504,9 +649,6 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
                       ],
                     ),
                     const SizedBox(height: 12),
-
-                    // الوصف
-                    // Description
                     Text(
                       tool.description,
                       style: TextStyle(
@@ -518,14 +660,9 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 16),
-
-                    // زر بدء التحليل
-                    // Bouton de démarrage de l'analyse
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // شارة الفئة
-                        // Badge de catégorie
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -544,7 +681,6 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
                             ),
                           ),
                         ),
-
                         ElevatedButton.icon(
                           onPressed: () => _navigateToTool(context, tool),
                           icon: const Icon(Icons.arrow_forward, size: 16),
@@ -578,10 +714,34 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
   }
 
   // ----------------------------------------------------------------------
-  // 🚀 دالة التنقل مع Animation
-  // 🚀 Fonction de navigation avec Animation
+  // 🚀 دالة التنقل — passes apiKey to every screen
   // ----------------------------------------------------------------------
   void _navigateToTool(BuildContext context, AnalyzerTool tool) {
+    final apiKey = _apiKeyController.text.trim();
+
+    // Warn if key is empty
+    if (apiKey.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: Colors.white),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Clé Gemini non configurée. Certaines fonctionnalités IA peuvent être indisponibles.',
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: Colors.orange.shade700,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+
     Widget? targetScreen;
 
     switch (tool.routeName) {
@@ -632,37 +792,31 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
         return;
     }
 
-    if (targetScreen != null) {
-      Navigator.push(
-        context,
-        PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => targetScreen!,
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(1.0, 0.0);
-            const end = Offset.zero;
-            const curve = Curves.easeInOutCubic;
+    Navigator.push(
+      context,
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) => targetScreen!,
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          const begin = Offset(1.0, 0.0);
+          const end = Offset.zero;
+          const curve = Curves.easeInOutCubic;
 
-            var tween = Tween(begin: begin, end: end).chain(
-              CurveTween(curve: curve),
-            );
+          final tween = Tween(begin: begin, end: end).chain(
+            CurveTween(curve: curve),
+          );
 
-            return SlideTransition(
-              position: animation.drive(tween),
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-          transitionDuration: const Duration(milliseconds: 400),
-        ),
-      );
-    }
+          return SlideTransition(
+            position: animation.drive(tween),
+            child: FadeTransition(opacity: animation, child: child),
+          );
+        },
+        transitionDuration: const Duration(milliseconds: 400),
+      ),
+    );
   }
 
   // ----------------------------------------------------------------------
   // ℹ️ نافذة المعلومات
-  // ℹ️ Fenêtre d'information
   // ----------------------------------------------------------------------
   void _showInfoDialog(BuildContext context) {
     showDialog(
@@ -710,7 +864,6 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
 
   // ----------------------------------------------------------------------
   // ❓ نافذة المساعدة
-  // ❓ Fenêtre d'aide
   // ----------------------------------------------------------------------
   void _showHelpDialog(BuildContext context) {
     showDialog(
@@ -730,19 +883,25 @@ class _SmartAIAnalyzerState extends State<SmartAIAnalyzer>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '1. Choisir l\'outil approprié',
+                '1. Configurer la clé Gemini',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              Text('Entrez votre clé API Google Gemini dans le champ en haut à droite'),
+              SizedBox(height: 12),
+              Text(
+                '2. Choisir l\'outil approprié',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               Text('Cliquez sur la carte adaptée à votre besoin'),
               SizedBox(height: 12),
               Text(
-                '2. Entrer les données',
+                '3. Entrer les données',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               Text('Remplissez les champs requis avec précision'),
               SizedBox(height: 12),
               Text(
-                '3. Obtenir les résultats',
+                '4. Obtenir les résultats',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               Text('Visualisez l\'analyse et les recommandations intelligentes'),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // ✅ الاستيراد الصحيح لفايربيس
 
-// 🇫🇷 Ceci est la fenêtre modale (Dialog) qui apparaît lors du clic sur le bouton Ajouter
 class AddNewClientDialog extends StatefulWidget {
   const AddNewClientDialog({super.key});
 
@@ -9,41 +9,51 @@ class AddNewClientDialog extends StatefulWidget {
 }
 
 class _AddNewClientDialogState extends State<AddNewClientDialog> {
-  // Clé pour la validation du formulaire
   final _formKey = GlobalKey<FormState>();
 
-  // Variables pour stocker les données du formulaire
   String _clientName = '';
   String _clientPhone = '';
-  String _clientEmail = '';
-  String _clientAddress = '';
-  // 🇫🇷 Valeur par défaut
+  String _clientCity = '';
   String _clientType = 'Individuel';
+  bool _isLoading = false; // لحالة التحميل
 
-  // Liste des types de clients
   final List<String> _clientTypes = ['Individuel', 'Entreprise', 'VIP'];
 
-  // Fonction pour sauvegarder les données (pour la démonstration, nous allons seulement imprimer)
-  void _saveClientData() {
+  // ✅ الدالة المصلحة للحفظ في Firebase Firestore
+  Future<void> _saveClientData() async {
     if (_formKey.currentState!.validate()) {
       _formKey.currentState!.save();
-      // **********************************************
-      // 🇫🇷 Ici sera implémentée la logique d'ajout du client à la base de données (Firestore)
-      // **********************************************
 
-      print('New Client Data:');
-      print('Name: $_clientName');
-      print('Phone: $_clientPhone');
-      print('Email: $_clientEmail');
-      print('Address: $_clientAddress');
-      print('Type: $_clientType');
+      setState(() => _isLoading = true);
 
-      // Fermer la fenêtre modale après la sauvegarde
-      Navigator.of(context).pop();
+      try {
+        // الحفظ في مجموعة 'clients'
+        await FirebaseFirestore.instance.collection('clients').add({
+          'name': _clientName,
+          'phone': _clientPhone,
+          'city': _clientCity,
+          'type de client': _clientType, // ✅ التأكد من مطابقة الاسم لما يتوقعه جدول العرض
+          'created_at': FieldValue.serverTimestamp(),
+        });
+
+        if (mounted) {
+          Navigator.of(context).pop(); // إغلاق النافذة
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Client ajouté مع النجاح !'), backgroundColor: Colors.green),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Erreur Firebase: $e'), backgroundColor: Colors.red),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
+      }
     }
   }
 
-  // Fonction pour construire les champs de saisie
   Widget _buildInputField({
     required String label,
     required IconData icon,
@@ -54,21 +64,13 @@ class _AddNewClientDialogState extends State<AddNewClientDialog> {
       padding: const EdgeInsets.only(bottom: 20.0),
       child: TextFormField(
         keyboardType: keyboardType,
-        textAlign: TextAlign.right, // Maintenir l'alignement RTL si nécessaire
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: Color(0xFF1A202C)),
           prefixIcon: Icon(icon, color: const Color(0xFF4CAF50)),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 15),
         ),
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            // 🇫🇷 Message d'erreur
-            return 'Ce champ est requis';
-          }
-          return null;
-        },
+        validator: (value) => (value == null || value.isEmpty) ? 'Ce champ est requis' : null,
         onSaved: onSaved,
       ),
     );
@@ -76,121 +78,69 @@ class _AddNewClientDialogState extends State<AddNewClientDialog> {
 
   @override
   Widget build(BuildContext context) {
-    const Color primaryColor = Color(0xFF4CAF50);
-    const Color darkColor = Color(0xFF1A202C);
-
-    // Utilisation d'AlertDialog pour une interface modale élégante et large
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      backgroundColor: Colors.white,
-      contentPadding: const EdgeInsets.all(30),
       title: const Center(
         child: Text(
-          // 🇫🇷 Titre
           'Ajouter un Nouveau Client',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: darkColor,
-          ),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
       ),
       content: SizedBox(
-        width: 600, // Définition d'une largeur fixe pour le formulaire
+        width: 500,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Divider(height: 30),
-
-                // 🇫🇷 Champ du nom du client
+                const Divider(),
+                const SizedBox(height: 15),
                 _buildInputField(
-                  label: 'Nom complet ou Nom de l\'Entreprise',
+                  label: 'Nom du client',
                   icon: Icons.person_outline,
                   onSaved: (value) => _clientName = value!,
                 ),
-
-                // 🇫🇷 Champ du téléphone
                 _buildInputField(
                   label: 'Numéro de Téléphone',
                   icon: Icons.phone_outlined,
                   keyboardType: TextInputType.phone,
                   onSaved: (value) => _clientPhone = value!,
                 ),
-
-                // 🇫🇷 Champ de l'email (Optionnel mais utile)
                 _buildInputField(
-                  label: 'Adresse Email (Optionnel)',
-                  icon: Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                  onSaved: (value) => _clientEmail = value!,
-                ),
-
-                // 🇫🇷 Champ de l'adresse
-                _buildInputField(
-                  label: 'Adresse Détaillée (Ville et Quartier)',
+                  label: 'Ville',
                   icon: Icons.location_city_outlined,
-                  onSaved: (value) => _clientAddress = value!,
+                  onSaved: (value) => _clientCity = value!,
                 ),
-
-                // 🇫🇷 Liste déroulante pour le type de client
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 20.0),
-                  child: DropdownButtonFormField<String>(
-                    value: _clientType,
-                    decoration: InputDecoration(
-                      // 🇫🇷 Label
-                      labelText: 'Type de Client',
-                      labelStyle: const TextStyle(color: darkColor),
-                      prefixIcon: const Icon(Icons.category_outlined, color: primaryColor),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 15),
-                    ),
-                    items: _clientTypes.map((type) {
-                      return DropdownMenuItem(
-                        value: type,
-                        child: Text(type, textAlign: TextAlign.right),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      setState(() {
-                        _clientType = value!;
-                      });
-                    },
+                DropdownButtonFormField<String>(
+                  value: _clientType,
+                  decoration: InputDecoration(
+                    labelText: 'Type de Client',
+                    prefixIcon: const Icon(Icons.category_outlined, color: Color(0xFF4CAF50)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   ),
+                  items: _clientTypes.map((type) => DropdownMenuItem(value: type, child: Text(type))).toList(),
+                  onChanged: (value) => setState(() => _clientType = value!),
                 ),
-
-                const SizedBox(height: 20),
-
-                // Boutons d'action
+                const SizedBox(height: 30),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    // 🇫🇷 Bouton Annuler
                     TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text(
-                        'Annuler',
-                        style: TextStyle(fontSize: 16, color: Colors.red),
-                      ),
+                      onPressed: _isLoading ? null : () => Navigator.pop(context),
+                      child: const Text('Annuler', style: TextStyle(color: Colors.red)),
                     ),
                     const SizedBox(width: 15),
-                    // 🇫🇷 Bouton Sauvegarder
                     ElevatedButton.icon(
-                      onPressed: _saveClientData,
-                      icon: const Icon(Icons.save_outlined, color: Colors.white),
-                      label: const Text(
-                        'Sauvegarder le Client',
-                        style: TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.bold),
-                      ),
+                      onPressed: _isLoading ? null : _saveClientData,
+                      icon: _isLoading
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                          : const Icon(Icons.save, color: Colors.white),
+                      label: Text(_isLoading ? 'Chargement...' : 'Sauvegarder', style: const TextStyle(color: Colors.white)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 15),
+                        backgroundColor: const Color(0xFF4CAF50),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        elevation: 5,
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       ),
                     ),
                   ],

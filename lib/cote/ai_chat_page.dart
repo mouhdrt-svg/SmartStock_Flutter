@@ -5,10 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
-
-// ⚠️ هام: استبدل هذا المفتاح بمفتاحك الخاص من:
-// https://aistudio.google.com/apikey
-const String GEMINI_API_KEY = "AIzaSyDneNT-u1l3Ltt-gQKAmWwx9KZxHSOFYrA";
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AIChatPage extends StatefulWidget {
   const AIChatPage({super.key});
@@ -17,13 +15,18 @@ class AIChatPage extends StatefulWidget {
   State<AIChatPage> createState() => _AIChatPageState();
 }
 
-class _AIChatPageState extends State<AIChatPage> {
+class _AIChatPageState extends State<AIChatPage>
+    with SingleTickerProviderStateMixin {
+  // ─── Chat ───────────────────────────────────────────────────────────────────
   final TextEditingController _controller = TextEditingController();
   final List<Map<String, dynamic>> _messages = [
     {
       "role": "ai",
-      "text": "أهلاً بك! أنا مساعدك الذكي (مدعوم بـ Gemini 2.5 Flash). يمكنني تحليل الصور، الفيديو، والملفات. كيف يمكنني مساعدتك؟ 📷🎥📄",
-      "hasMedia": false
+      "text":
+      "Bonjour ! Je suis votre assistant intelligent (propulsé par Gemini 2.5 Flash), expert en systèmes ERP. "
+          "Je peux analyser des images, des vidéos et des rapports métier.\n\n"
+          "⚙️ Commencez par saisir votre clé API Gemini en appuyant sur l'icône 🔑 en haut à droite. 📊📋",
+      "hasMedia": false,
     },
   ];
 
@@ -31,28 +34,117 @@ class _AIChatPageState extends State<AIChatPage> {
   ChatSession? _chat;
   final ImagePicker _imagePicker = ImagePicker();
 
-  // لحفظ الملف المؤقت المختار
   File? _selectedFile;
-  String? _selectedFileType; // 'image', 'video', 'document'
+  String? _selectedFileType;
+
+  final String _erpSystemInstruction =
+      "Vous êtes un expert en systèmes ERP (Enterprise Resource Planning), en analyse de données et en processus métier. "
+      "Lors de l'analyse de fichiers, concentrez-vous sur l'extraction des données clés, l'identification des incohérences "
+      "et la suggestion d'améliorations dans les workflows ou les rapports financiers. "
+      "Répondez en français professionnel et formel.";
+
+  bool _systemInstructionSent = false;
+
+  // ─── API Key ─────────────────────────────────────────────────────────────────
+  final TextEditingController _apiKeyController = TextEditingController();
+  bool _isKeyObscured = true;
+  bool _showApiKeyBar = false;
+  static const String _prefKey = 'gemini_api_key';
+
+  // ─── Animation for expandable bar ────────────────────────────────────────────
+  late AnimationController _barAnimController;
+  late Animation<double> _barAnimation;
+
+  // ─────────────────────────────────────────────────────────────────────────────
 
   @override
   void initState() {
     super.initState();
-    if (GEMINI_API_KEY.isNotEmpty) {
-      try {
-        // 🚀 التعديل: استخدام نموذج gemini-2.5-flash لدعم Vision والملفات الأفضل
-        _model = GenerativeModel(
-          model: 'gemini-2.5-flash',
-          apiKey: GEMINI_API_KEY,
-        );
-        _chat = _model!.startChat();
-      } catch (e) {
-        print("Error initializing Gemini Model: $e");
-      }
+    _barAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    _barAnimation = CurvedAnimation(
+      parent: _barAnimController,
+      curve: Curves.easeInOut,
+    );
+    _loadAndInitialize();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _apiKeyController.dispose();
+    _barAnimController.dispose();
+    super.dispose();
+  }
+
+  // ─── Load key from SharedPreferences then initialize Gemini ──────────────────
+  Future<void> _loadAndInitialize() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedKey = prefs.getString(_prefKey) ?? '';
+    if (savedKey.isNotEmpty) {
+      _apiKeyController.text = savedKey;
+      _initializeGemini(savedKey);
     }
   }
 
-  // 📷 اختيار صورة من الكاميرا
+  // ─── Initialize (or re-initialize) Gemini model ──────────────────────────────
+  void _initializeGemini(String apiKey) {
+    if (apiKey.trim().isEmpty) return;
+    try {
+      _model = GenerativeModel(
+        model: 'gemini-2.5-flash',
+        apiKey: apiKey.trim(),
+      );
+      _chat = _model!.startChat();
+      _systemInstructionSent = false; // reset so system prompt is re-sent
+      setState(() {});
+    } catch (e) {
+      debugPrint("Erreur d'initialisation Gemini : $e");
+    }
+  }
+
+  // ─── Save key and re-initialize ──────────────────────────────────────────────
+  Future<void> _saveAndApplyKey() async {
+    final key = _apiKeyController.text.trim();
+    if (key.isEmpty) {
+      _showSnackBar("⚠️ Veuillez saisir une clé API valide.", isError: true);
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefKey, key);
+    _initializeGemini(key);
+    _toggleApiKeyBar(); // collapse bar
+    _showSnackBar("✅ Clé API enregistrée et activée avec succès !");
+  }
+
+  // ─── Toggle API key bar ───────────────────────────────────────────────────────
+  void _toggleApiKeyBar() {
+    setState(() {
+      _showApiKeyBar = !_showApiKeyBar;
+    });
+    if (_showApiKeyBar) {
+      _barAnimController.forward();
+    } else {
+      _barAnimController.reverse();
+    }
+  }
+
+  // ─── SnackBar helper ─────────────────────────────────────────────────────────
+  void _showSnackBar(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.red.shade700 : Colors.green.shade700,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  // ─── Media pickers ───────────────────────────────────────────────────────────
   Future<void> _pickImageFromCamera() async {
     final XFile? photo = await _imagePicker.pickImage(
       source: ImageSource.camera,
@@ -60,7 +152,6 @@ class _AIChatPageState extends State<AIChatPage> {
       maxHeight: 1080,
       imageQuality: 85,
     );
-
     if (photo != null) {
       setState(() {
         _selectedFile = File(photo.path);
@@ -69,7 +160,6 @@ class _AIChatPageState extends State<AIChatPage> {
     }
   }
 
-  // 🖼️ اختيار صورة من المعرض
   Future<void> _pickImageFromGallery() async {
     final XFile? image = await _imagePicker.pickImage(
       source: ImageSource.gallery,
@@ -77,7 +167,6 @@ class _AIChatPageState extends State<AIChatPage> {
       maxHeight: 1080,
       imageQuality: 85,
     );
-
     if (image != null) {
       setState(() {
         _selectedFile = File(image.path);
@@ -86,13 +175,11 @@ class _AIChatPageState extends State<AIChatPage> {
     }
   }
 
-  // 🎥 اختيار فيديو
   Future<void> _pickVideo() async {
     final XFile? video = await _imagePicker.pickVideo(
       source: ImageSource.gallery,
-      maxDuration: const Duration(minutes: 1), // حد أقصى دقيقة
+      maxDuration: const Duration(minutes: 1),
     );
-
     if (video != null) {
       setState(() {
         _selectedFile = File(video.path);
@@ -101,13 +188,11 @@ class _AIChatPageState extends State<AIChatPage> {
     }
   }
 
-  // 📄 اختيار ملف (PDF, Word, Excel, etc.)
   Future<void> _pickDocument() async {
     FilePickerResult? result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf', 'doc', 'docx', 'txt', 'xlsx', 'xls'],
+      allowedExtensions: ['pdf', 'doc', 'docx', 'txt', 'xlsx', 'xls', 'csv', 'json'],
     );
-
     if (result != null && result.files.single.path != null) {
       setState(() {
         _selectedFile = File(result.files.single.path!);
@@ -116,7 +201,6 @@ class _AIChatPageState extends State<AIChatPage> {
     }
   }
 
-  // عرض قائمة خيارات الوسائط
   void _showMediaOptions() {
     showModalBottomSheet(
       context: context,
@@ -130,7 +214,8 @@ class _AIChatPageState extends State<AIChatPage> {
             children: [
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Colors.blue),
-                title: const Text('التقاط صورة', style: TextStyle(color: Colors.white)),
+                title: const Text('Prendre une photo',
+                    style: TextStyle(color: Colors.white)),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImageFromCamera();
@@ -138,23 +223,28 @@ class _AIChatPageState extends State<AIChatPage> {
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library, color: Colors.green),
-                title: const Text('اختيار صورة', style: TextStyle(color: Colors.white)),
+                title: const Text('Choisir une image',
+                    style: TextStyle(color: Colors.white)),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImageFromGallery();
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.video_library, color: Colors.purple),
-                title: const Text('اختيار فيديو', style: TextStyle(color: Colors.white)),
+                leading:
+                const Icon(Icons.video_library, color: Colors.purple),
+                title: const Text('Choisir une vidéo',
+                    style: TextStyle(color: Colors.white)),
                 onTap: () {
                   Navigator.pop(context);
                   _pickVideo();
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.insert_drive_file, color: Colors.orange),
-                title: const Text('اختيار ملف', style: TextStyle(color: Colors.white)),
+                leading: const Icon(Icons.insert_drive_file,
+                    color: Colors.orange),
+                title: const Text('Choisir un fichier',
+                    style: TextStyle(color: Colors.white)),
                 onTap: () {
                   Navigator.pop(context);
                   _pickDocument();
@@ -167,8 +257,18 @@ class _AIChatPageState extends State<AIChatPage> {
     );
   }
 
+  // ─── Send message ────────────────────────────────────────────────────────────
   void _sendMessage() async {
     if (_controller.text.isEmpty && _selectedFile == null) return;
+
+    // Guard: model not initialized
+    if (_model == null || _chat == null) {
+      _showSnackBar(
+        "🔑 Clé API manquante. Appuyez sur l'icône 🔑 en haut pour la configurer.",
+        isError: true,
+      );
+      return;
+    }
 
     final userMessage = _controller.text;
     final fileToSend = _selectedFile;
@@ -177,12 +277,11 @@ class _AIChatPageState extends State<AIChatPage> {
     setState(() {
       _messages.add({
         "role": "user",
-        "text": userMessage.isEmpty ? "📎 ملف مرفق" : userMessage,
+        "text": userMessage.isEmpty ? "📎 Fichier joint" : userMessage,
         "file": fileToSend,
         "fileType": fileType,
         "hasMedia": fileToSend != null,
       });
-      // مسح الحقول
       _selectedFile = null;
       _selectedFileType = null;
     });
@@ -191,17 +290,26 @@ class _AIChatPageState extends State<AIChatPage> {
     await _getAIResponse(userMessage, fileToSend, fileType);
   }
 
-  // ✅ دالة الـ AI المحسّنة لدعم الوسائط
-  Future<void> _getAIResponse(String prompt, File? file, String? fileType) async {
+  // ─── AI response ─────────────────────────────────────────────────────────────
+  Future<void> _getAIResponse(
+      String prompt, File? file, String? fileType) async {
     if (_model == null || _chat == null) {
       setState(() {
         _messages.add({
           "role": "ai",
-          "text": "🛑 خطأ في إعداد API",
+          "text":
+          "🛑 Modèle non initialisé. Veuillez configurer votre clé API Gemini.",
           "hasMedia": false,
         });
       });
       return;
+    }
+
+    String finalPrompt = prompt;
+    if (!_systemInstructionSent) {
+      finalPrompt =
+      "$_erpSystemInstruction\n\n--- Message de l'utilisateur ---\n$prompt";
+      _systemInstructionSent = true;
     }
 
     setState(() {
@@ -212,42 +320,58 @@ class _AIChatPageState extends State<AIChatPage> {
       GenerateContentResponse response;
 
       if (file != null) {
-        // قراءة الملف كـ bytes
         final bytes = await file.readAsBytes();
 
-        // 🛠️ التعديل: تحسين تحديد MIME type للملفات
-        String mimeType = 'application/octet-stream'; // الافتراضي
-        final path = file.path.toLowerCase();
+        String mimeType = 'application/octet-stream';
+        final extension = p.extension(file.path).toLowerCase();
 
         if (fileType == 'image') {
-          mimeType = path.endsWith('.png') ? 'image/png' : 'image/jpeg';
+          mimeType = (extension == '.png') ? 'image/png' : 'image/jpeg';
         } else if (fileType == 'video') {
-          mimeType = 'video/mp4'; // تعيين mp4 كنوع افتراضي للفيديو
+          mimeType = 'video/mp4';
         } else if (fileType == 'document') {
-          if (path.endsWith('.pdf')) {
-            mimeType = 'application/pdf';
-          } else if (path.endsWith('.doc') || path.endsWith('.docx')) {
-            mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-          } else if (path.endsWith('.xlsx') || path.endsWith('.xls')) {
-            mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-          } else if (path.endsWith('.txt')) {
-            mimeType = 'text/plain';
+          switch (extension) {
+            case '.pdf':
+              mimeType = 'application/pdf';
+              break;
+            case '.doc':
+            case '.docx':
+              mimeType =
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+              break;
+            case '.xlsx':
+            case '.xls':
+              mimeType =
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+              break;
+            case '.txt':
+              mimeType = 'text/plain';
+              break;
+            case '.csv':
+              mimeType = 'text/csv';
+              break;
+            case '.json':
+              mimeType = 'application/json';
+              break;
+            default:
+              mimeType = 'application/octet-stream';
           }
         }
 
-        // إنشاء محتوى متعدد (نص + ملف)
         final content = Content.multi([
-          TextPart(prompt.isEmpty ? "حلل هذا الملف من فضلك" : prompt),
+          TextPart(finalPrompt.isEmpty
+              ? "Analysez ce fichier et fournissez un rapport exécutif basé sur votre expertise ERP."
+              : finalPrompt),
           DataPart(mimeType, bytes),
         ]);
 
         response = await _model!.generateContent([content]);
       } else {
-        // رسالة نصية عادية
-        response = await _chat!.sendMessage(Content.text(prompt));
+        response = await _chat!.sendMessage(Content.text(finalPrompt));
       }
 
-      final responseText = response.text ?? "عذراً، لم أتمكن من الحصول على إجابة.";
+      final responseText =
+          response.text ?? "Désolé, je n'ai pas pu obtenir de réponse.";
 
       setState(() {
         _messages.removeLast();
@@ -261,18 +385,20 @@ class _AIChatPageState extends State<AIChatPage> {
       setState(() {
         _messages.removeLast();
 
-        String errorMessage = "❌ حدث خطأ في الاتصال";
+        String errorMessage = "❌ Une erreur de connexion s'est produite.";
 
-        // التحقق من نوع الخطأ
-        if (e.toString().contains('quota') || e.toString().contains('Quota exceeded')) {
-          errorMessage = "⚠️ تم تجاوز حد الاستخدام المجاني!\n\n"
-              "💡 الحلول:\n"
-              "1️⃣ انتظر قليلاً وحاول مرة أخرى\n"
-              "2️⃣ احصل على مفتاح API جديد من:\n"
+        if (e.toString().contains('quota') ||
+            e.toString().contains('Quota exceeded')) {
+          errorMessage =
+          "⚠️ Quota d'utilisation gratuit dépassé !\n\n"
+              "💡 Solutions :\n"
+              "1️⃣ Patientez un moment et réessayez\n"
+              "2️⃣ Obtenez une nouvelle clé API sur :\n"
               "https://aistudio.google.com/apikey";
         } else if (e.toString().contains('API key')) {
-          errorMessage = "🔑 خطأ في مفتاح API\n"
-              "تأكد من صحة المفتاح أو احصل على مفتاح جديد";
+          errorMessage =
+          "🔑 Clé API invalide.\n"
+              "Vérifiez votre clé ou obtenez-en une nouvelle.";
         }
 
         _messages.add({
@@ -284,46 +410,249 @@ class _AIChatPageState extends State<AIChatPage> {
     }
   }
 
+  // ─── BUILD ────────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0D1B2A),
       appBar: AppBar(
         title: const Text(
-          "مساعد الذكاء الاصطناعي",
+          "Assistant ERP Intelligent",
           style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
         centerTitle: true,
-        backgroundColor: const Color(0xFF0D1B2A),
+        backgroundColor: const Color(0xFF000033),
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
+        actions: [
+          // Key status indicator dot
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Center(
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _model != null
+                      ? Colors.greenAccent
+                      : Colors.red.shade400,
+                ),
+              ),
+            ),
+          ),
+          // Toggle API key bar
+          IconButton(
+            tooltip: 'Configurer la clé API Gemini',
+            icon: Icon(
+              Icons.vpn_key_outlined,
+              color: _model != null
+                  ? Colors.greenAccent.shade200
+                  : Colors.orange.shade300,
+            ),
+            onPressed: _toggleApiKeyBar,
+          ),
+        ],
       ),
       body: Column(
         children: [
-          // منطقة عرض الرسائل
+          // ── Expandable API Key Bar ────────────────────────────────────────
+          SizeTransition(
+            sizeFactor: _barAnimation,
+            axisAlignment: -1,
+            child: _buildApiKeyBar(),
+          ),
+
+          // ── Messages ─────────────────────────────────────────────────────
           Expanded(
             child: ListView.builder(
               reverse: true,
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0, vertical: 8.0),
               itemCount: _messages.length,
               itemBuilder: (context, index) {
-                final message = _messages[_messages.length - 1 - index];
+                final message =
+                _messages[_messages.length - 1 - index];
                 return _buildMessageBubble(message);
               },
             ),
           ),
 
-          // عرض الملف المختار (قبل الإرسال)
+          // ── File preview ─────────────────────────────────────────────────
           if (_selectedFile != null) _buildFilePreview(),
 
-          // شريط إدخال النص
+          // ── Input bar ────────────────────────────────────────────────────
           _buildInputBar(),
         ],
       ),
     );
   }
 
-  // عرض معاينة الملف المختار
+  // ─── API Key expandable bar ───────────────────────────────────────────────────
+  Widget _buildApiKeyBar() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A1628),
+        border: Border(
+          bottom: BorderSide(
+            color: Colors.white.withOpacity(0.08),
+            width: 1,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Label
+          Row(
+            children: [
+              const Icon(Icons.vpn_key_outlined,
+                  size: 14, color: Color(0xFF90CAF9)),
+              const SizedBox(width: 6),
+              Text(
+                'Clé API Gemini',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.blue.shade200,
+                  letterSpacing: 0.4,
+                ),
+              ),
+              const Spacer(),
+              // Status chip
+              Container(
+                padding:
+                const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _model != null
+                      ? Colors.green.withOpacity(0.15)
+                      : Colors.red.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: _model != null
+                        ? Colors.greenAccent.withOpacity(0.4)
+                        : Colors.red.withOpacity(0.4),
+                  ),
+                ),
+                child: Text(
+                  _model != null ? '● Connecté' : '● Non configuré',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: _model != null
+                        ? Colors.greenAccent.shade400
+                        : Colors.red.shade300,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Input row
+          Row(
+            children: [
+              // Text field
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _apiKeyController.text.isNotEmpty
+                          ? const Color(0xFF2196F3).withOpacity(0.5)
+                          : Colors.white.withOpacity(0.12),
+                      width: 1.2,
+                    ),
+                  ),
+                  child: TextField(
+                    controller: _apiKeyController,
+                    obscureText: _isKeyObscured,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      letterSpacing: 1.1,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'AIza••••••••••••••••••••••••••••••••••',
+                      hintStyle: TextStyle(
+                        color: Colors.white.withOpacity(0.2),
+                        fontSize: 12,
+                        letterSpacing: 0.5,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.vpn_key_outlined,
+                        color: Color(0xFF90CAF9),
+                        size: 18,
+                      ),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _isKeyObscured
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: Colors.white38,
+                          size: 18,
+                        ),
+                        tooltip: _isKeyObscured
+                            ? 'Afficher la clé'
+                            : 'Masquer la clé',
+                        onPressed: () {
+                          setState(() {
+                            _isKeyObscured = !_isKeyObscured;
+                          });
+                        },
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+
+              // Save button
+              ElevatedButton.icon(
+                onPressed: _saveAndApplyKey,
+                icon: const Icon(Icons.check_rounded, size: 16),
+                label: const Text(
+                  'Enregistrer',
+                  style: TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2196F3),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 0,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 6),
+          // Hint
+          Text(
+            'Obtenez votre clé sur : aistudio.google.com/apikey',
+            style: TextStyle(
+              fontSize: 10,
+              color: Colors.white.withOpacity(0.25),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── File preview ─────────────────────────────────────────────────────────────
   Widget _buildFilePreview() {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -334,7 +663,6 @@ class _AIChatPageState extends State<AIChatPage> {
       ),
       child: Row(
         children: [
-          // أيقونة حسب نوع الملف
           Icon(
             _selectedFileType == 'image'
                 ? Icons.image
@@ -366,39 +694,37 @@ class _AIChatPageState extends State<AIChatPage> {
     );
   }
 
+  // ─── Input bar ────────────────────────────────────────────────────────────────
   Widget _buildInputBar() {
     return Padding(
       padding: const EdgeInsets.all(8.0),
       child: Row(
         children: [
-          // زر إضافة ملف
           IconButton(
             icon: const Icon(Icons.attach_file, color: Colors.white70),
             onPressed: _showMediaOptions,
           ),
-          // حقل النص
           Expanded(
             child: TextField(
               controller: _controller,
-              textAlign: TextAlign.right,
               style: const TextStyle(color: Colors.white),
               maxLines: null,
               decoration: InputDecoration(
-                hintText: "اكتب رسالتك أو أرفق ملف...",
-                hintStyle: TextStyle(color: Colors.white54),
+                hintText: "Écrivez votre message ou joignez un fichier...",
+                hintStyle: const TextStyle(color: Colors.white54),
                 filled: true,
                 fillColor: Colors.grey.shade800,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 20, vertical: 12),
               ),
               onSubmitted: (_) => _sendMessage(),
             ),
           ),
           const SizedBox(width: 8),
-          // زر الإرسال
           FloatingActionButton(
             onPressed: _sendMessage,
             mini: true,
@@ -411,6 +737,7 @@ class _AIChatPageState extends State<AIChatPage> {
     );
   }
 
+  // ─── Message bubble ───────────────────────────────────────────────────────────
   Widget _buildMessageBubble(Map<String, dynamic> message) {
     final isUser = message['role'] == 'user';
     final text = message['text'] as String;
@@ -418,25 +745,36 @@ class _AIChatPageState extends State<AIChatPage> {
     final file = message['file'] as File?;
 
     return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      alignment:
+      isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+        margin:
+        const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
         padding: const EdgeInsets.all(12),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.75,
+        ),
         decoration: BoxDecoration(
-          color: isUser ? Colors.blue.shade700 : Colors.grey.shade700,
+          color: isUser
+              ? Colors.blue.shade700
+              : Colors.grey.shade700,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
-            bottomLeft: isUser ? const Radius.circular(16) : const Radius.circular(4),
-            bottomRight: isUser ? const Radius.circular(4) : const Radius.circular(16),
+            bottomLeft: isUser
+                ? const Radius.circular(16)
+                : const Radius.circular(4),
+            bottomRight: isUser
+                ? const Radius.circular(4)
+                : const Radius.circular(16),
           ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // عرض الصورة إذا كانت موجودة
-            if (hasMedia && file != null && message['fileType'] == 'image')
+            if (hasMedia &&
+                file != null &&
+                message['fileType'] == 'image')
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: Image.file(
@@ -446,23 +784,18 @@ class _AIChatPageState extends State<AIChatPage> {
                   fit: BoxFit.cover,
                 ),
               ),
-            if (hasMedia && file != null && message['fileType'] == 'image')
+            if (hasMedia &&
+                file != null &&
+                message['fileType'] == 'image')
               const SizedBox(height: 8),
-            // النص
             Text(
               text,
-              textAlign: TextAlign.right,
-              style: const TextStyle(color: Colors.white, fontSize: 15),
+              style: const TextStyle(
+                  color: Colors.white, fontSize: 15),
             ),
           ],
         ),
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
   }
 }

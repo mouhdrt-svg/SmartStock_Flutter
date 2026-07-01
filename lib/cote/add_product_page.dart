@@ -1,154 +1,168 @@
-// lib/screens/cote/add_product_page.dart
-
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // ✅ الاستيراد الصحيح لفايربيس
 
-class AddProductPage extends StatelessWidget {
+class AddProductPage extends StatefulWidget {
   const AddProductPage({super.key});
 
   @override
+  State<AddProductPage> createState() => _AddProductPageState();
+}
+
+class _AddProductPageState extends State<AddProductPage> {
+  // المتحكمات في النصوص
+  final TextEditingController nameController = TextEditingController();
+  final TextEditingController refController = TextEditingController();
+  final TextEditingController codeController = TextEditingController();
+  final TextEditingController qtyController = TextEditingController();
+  final TextEditingController priceController = TextEditingController();
+  String selectedType = 'Vente';
+  bool isLoading = false; // لحالة التحميل أثناء الحفظ
+
+  // ✅ الدالة الجديدة للحفظ مباشرة في Firebase Firestore
+  Future<void> saveProductToFirebase() async {
+    // التحقق من الحقول الإلزامية
+    if (nameController.text.isEmpty || qtyController.text.isEmpty || priceController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Veuillez remplir les champs obligatoires")),
+      );
+      return;
+    }
+
+    setState(() => isLoading = true);
+
+    try {
+      // تجهيز البيانات لإرسالها لفايربيس
+      final Map<String, dynamic> productData = {
+        "name": nameController.text,
+        "reference": refController.text.isEmpty ? "REF-${DateTime.now().millisecondsSinceEpoch}" : refController.text,
+        "code": codeController.text,
+        "quantity": double.tryParse(qtyController.text) ?? 0.0,
+        "price": double.tryParse(priceController.text) ?? 0.0,
+        "type": selectedType,
+        "created_at": FieldValue.serverTimestamp(), // توظيف وقت السيرفر
+      };
+
+      // الحفظ في مجموعة 'products'
+      await FirebaseFirestore.instance.collection('products').add(productData);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Produit enregistré avec succès dans Firebase !"),
+            backgroundColor: Colors.green,
+          ),
+        );
+        Navigator.pop(context); // العودة لصفحة المنتجات
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Erreur Firebase: $e"), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    const Color darkBg = Color(0xFF1E2130);
+    const Color cardBg = Color(0xFF282C3E);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: darkBg,
       appBar: AppBar(
-        title: const Text(
-          // 🇫🇷 Titre de l'AppBar
-          "Ajouter un Nouveau Produit",
-          style: TextStyle(color: Color(0xFF1A202C), fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        backgroundColor: Colors.white,
+        title: const Text("Ajouter un nouveau produit", style: TextStyle(color: Colors.white)),
+        backgroundColor: cardBg,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Color(0xFF1A202C)),
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Container(
-          padding: const EdgeInsets.all(30),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 🇫🇷 Titre de section
-              const Text("Informations de Base sur le Produit", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A202C))),
-              const Divider(height: 30),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            _buildInput(nameController, "Nom du produit", Icons.shopping_bag),
+            const SizedBox(height: 15),
+            _buildInput(refController, "Référence", Icons.tag),
+            const SizedBox(height: 15),
+            _buildInput(codeController, "Code à barres", Icons.qr_code),
+            const SizedBox(height: 15),
+            Row(
+              children: [
+                Expanded(child: _buildInput(qtyController, "Quantité", Icons.numbers, isNumber: true)),
+                const SizedBox(width: 10),
+                Expanded(child: _buildInput(priceController, "Prix (DA)", Icons.attach_money, isNumber: true)),
+              ],
+            ),
+            const SizedBox(height: 20),
 
-              // 🇫🇷 Champs de texte
-              _buildTextField("Nom du Produit", "Entrez le nom complet du produit..."),
-              const SizedBox(height: 20),
-
-              Row(
-                children: [
-                  // 🇫🇷 Champs de texte
-                  Expanded(child: _buildTextField("Prix Unitaire (\$)", "Ex: 150.50", keyboardType: TextInputType.number)),
-                  const SizedBox(width: 20),
-                  // 🇫🇷 Champs de texte
-                  Expanded(child: _buildTextField("Quantité Disponible", "Ex: 250", keyboardType: TextInputType.number)),
-                ],
+            // قائمة اختيار النوع
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white10),
               ),
-              const SizedBox(height: 20),
-
-              // 🇫🇷 Titre de section
-              const Text("Données d'Enregistrement", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A202C))),
-              const Divider(height: 30),
-
-              Row(
-                children: [
-                  // 🇫🇷 Champs de texte
-                  Expanded(
-                      child: _buildTextField(
-                          "Employé Enregistreur",
-                          "Ex: Ahmed Ali",
-                          readOnly: true,
-                          initialValue: "Employé Actuel (A)",
-                          color: Colors.grey.shade100
-                      )
-                  ),
-                  const SizedBox(width: 20),
-                  // 🇫🇷 Champs de texte
-                  Expanded(
-                      child: _buildTextField(
-                          "Service",
-                          "Ex: Stock | Achats",
-                          readOnly: true,
-                          initialValue: "Département de Stock",
-                          color: Colors.grey.shade100
-                      )
-                  ),
-                ],
+              child: DropdownButton<String>(
+                value: selectedType,
+                dropdownColor: cardBg,
+                isExpanded: true,
+                style: const TextStyle(color: Colors.white),
+                underline: const SizedBox(),
+                items: ['Vente', 'Intense'].map((String value) {
+                  return DropdownMenuItem<String>(value: value, child: Text(value));
+                }).toList(),
+                onChanged: (val) => setState(() => selectedType = val!),
               ),
-              const SizedBox(height: 20),
+            ),
+            const SizedBox(height: 30),
 
-              Row(
-                children: [
-                  // 🇫🇷 Champs de texte
-                  Expanded(child: _buildTextField("Fournisseur (Supplier)", "Choisir le fournisseur")),
-                  const SizedBox(width: 20),
-                  // 🇫🇷 Champs de texte
-                  Expanded(child: _buildTextField("Catégorie", "Choisir la catégorie")),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // 🇫🇷 Champs de texte
-              _buildTextField("Description et Détails du Produit", "Ajouter les détails du produit et les remarques importantes...", maxLines: 4),
-              const SizedBox(height: 30),
-
-              Center(
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    // 🇫🇷 Message Snackbar
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Sauvegarde des données du produit en cours...')),
-                    );
-                  },
-                  icon: const Icon(Icons.save, size: 20),
-                  // 🇫🇷 Texte du bouton
-                  label: const Text("Enregistrer le Produit", style: TextStyle(fontSize: 16)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4CAF50),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    elevation: 3,
-                  ),
+            // زر الحفظ
+            SizedBox(
+              width: double.infinity,
+              height: 55,
+              child: ElevatedButton(
+                onPressed: isLoading ? null : saveProductToFirebase,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4CAF50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: isLoading
+                    ? const CircularProgressIndicator(color: Colors.black)
+                    : const Text(
+                  "Enregistrer dans Cloud Firestore",
+                  style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 16),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildTextField(String label, String hint, {int maxLines = 1, bool readOnly = false, String? initialValue, Color? color, TextInputType keyboardType = TextInputType.text}) {
-    // La logique de construction de _buildTextField n'a pas de texte arabe à traduire.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-        const SizedBox(height: 8),
-        TextFormField(
-          textAlign: TextAlign.right,
-          initialValue: initialValue,
-          readOnly: readOnly,
-          maxLines: maxLines,
-          keyboardType: keyboardType,
-          decoration: InputDecoration(
-            hintText: hint,
-            filled: true,
-            fillColor: color ?? Colors.grey.shade50,
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 15),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF4CAF50), width: 2)),
-          ),
+  Widget _buildInput(TextEditingController controller, String label, IconData icon, {bool isNumber = false}) {
+    return TextField(
+      controller: controller,
+      keyboardType: isNumber ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+      style: const TextStyle(color: Colors.white),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: Colors.white54),
+        prefixIcon: Icon(icon, color: const Color(0xFF4CAF50)),
+        filled: true,
+        fillColor: const Color(0xFF282C3E),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide.none,
         ),
-      ],
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Colors.white10),
+        ),
+      ),
     );
   }
 }

@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'package:google_generative_ai/google_generative_ai.dart';
-import 'package:file_picker/file_picker.dart'; // ستحتاج لإضافة حزمة file_picker
+import 'package:file_picker/file_picker.dart';
 
-// ⚠️ مفتاح API لنموذج Gemini (يرجى استبداله بمفتاحك الحقيقي)
+// ⚠️ Clé API pour le modèle Gemini (à remplacer par votre vraie clé)
 const String GEMINI_API_KEY = "AIzaSyDneNT-u1l3Ltt-gQKAmWwx9KZxHSOFYrA";
 
-// تعريف هيكل بيانات المنتج
+// Définition de la structure de données d'un produit
 class InventoryItem {
   String product;
   double annualConsumptionValue;
-  List<double> monthlyDemand; // 12 شهرًا
+  List<double> monthlyDemand; // 12 mois
 
   InventoryItem({
     required this.product,
@@ -18,14 +18,14 @@ class InventoryItem {
     this.monthlyDemand = const [],
   });
 
-  // لتحويل بيانات المنتج إلى سطر CSV
+  // Convertir les données du produit en ligne CSV
   String toCsvString() {
-    String demandString = monthlyDemand.join(';'); // نستخدم فاصلة منقوطة داخل حقل الطلب
+    String demandString = monthlyDemand.join(';');
     return '$product, $annualConsumptionValue, "$demandString"';
   }
 }
 
-// تعريف هيكل نتائج التحليل
+// Définition de la structure des résultats d'analyse
 class ClassificationResult {
   Map<String, int> abcSummary;
   Map<String, int> xyzSummary;
@@ -63,27 +63,27 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
   @override
   void initState() {
     super.initState();
-    // ✅ تهيئة النموذج Gemini 2.5 Flash
+    // ✅ Initialisation du modèle Gemini 2.5 Flash
     if (GEMINI_API_KEY.isNotEmpty) {
       try {
         _geminiModel = GenerativeModel(model: 'gemini-2.5-flash', apiKey: GEMINI_API_KEY);
-        // إضافة بيانات تجريبية افتراضية للمساعدة في الاختبار
+        // Données de démonstration par défaut pour faciliter les tests
         _inventoryData = [
           InventoryItem(product: 'P-A101', annualConsumptionValue: 120000, monthlyDemand: [100, 110, 105, 100, 110, 105, 100, 110, 105, 100, 110, 105]),
           InventoryItem(product: 'P-B205', annualConsumptionValue: 45000, monthlyDemand: [50, 80, 40, 90, 50, 80, 40, 90, 50, 80, 40, 90]),
           InventoryItem(product: 'P-C799', annualConsumptionValue: 8000, monthlyDemand: [5, 15, 2, 8, 20, 1, 10, 3, 7, 12, 5, 18]),
         ];
       } catch (e) {
-        debugPrint("Error initializing Gemini Model: $e");
+        debugPrint("Erreur d'initialisation du modèle Gemini : $e");
       }
     }
   }
 
-  // ------------------------- AI LOGIC (Classification) -------------------------
+  // ------------------------- LOGIQUE IA (Classification) -------------------------
 
   Future<void> _generateAnalysis() async {
     if (_inventoryData.isEmpty) {
-      _showSnackBar("الرجاء إدخال بيانات المنتجات أولاً.");
+      _showSnackBar("Veuillez d'abord saisir les données des produits.");
       return;
     }
 
@@ -95,20 +95,19 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
 
     if (_geminiModel == null) {
       setState(() {
-        _analysisError = "🛑 خطأ في الإعداد: نموذج Gemini غير مُهيَّأ.";
+        _analysisError = "🛑 Erreur de configuration : le modèle Gemini n'est pas initialisé.";
         _isLoading = false;
       });
       return;
     }
 
-    // بناء بيانات CSV للـ Prompt
+    // Construction des données CSV pour le Prompt
     final String csvData = [
       "product,annual_consumption_value,monthly_demand_list(12_months)",
       ..._inventoryData.map((item) => item.toCsvString()),
     ].join('\n');
 
-
-    // قالب الـ Prompt لطلب الـ JSON
+    // Modèle de Prompt pour la demande JSON
     final prompt = """
       You are an expert in inventory management and classification.
       Perform ABC and XYZ classification for the provided inventory items based on the data below.
@@ -120,7 +119,7 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
       ${csvData}
 
       Return the entire result structured EXCLUSIVELY in a single JSON object.
-      All text responses (insights, recommendations) must be in ARABIC.
+      All text responses (insights, recommendations) must be in FRENCH.
       
       JSON Structure Required:
       {
@@ -131,13 +130,13 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
             "product": "P-A101",
             "abc": "A",
             "xyz": "X",
-            "demandVariability": "Low",
+            "demandVariability": "Faible",
             "annualValue": 120000,
-            "recommendations": "Tight control, weekly monitoring, High Safety Stock."
+            "recommendations": "Contrôle strict, surveillance hebdomadaire, stock de sécurité élevé."
           }
         ],
-        "strategicInsights": "وصف تحليلي للوضع العام للمخزون.",
-        "generalRecommendations": "توصيات استراتيجية عامة لتحسين إدارة المخزون."
+        "strategicInsights": "Description analytique de la situation générale du stock.",
+        "generalRecommendations": "Recommandations stratégiques générales pour améliorer la gestion des stocks."
       }
     """;
 
@@ -146,107 +145,104 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
       final responseJsonText = response.text;
 
       if (responseJsonText == null || responseJsonText.isEmpty) {
-        throw Exception("لم يتم استلام رد من الذكاء الاصطناعي.");
+        throw Exception("Aucune réponse reçue de l'intelligence artificielle.");
       }
 
-      // تحليل الرد (Parsing)
+      // Analyse de la réponse (Parsing)
       final jsonString = responseJsonText
           .replaceAll('```json', '').replaceAll('```', '').replaceAll('json', '').trim();
       final Map<String, dynamic> rawResult = json.decode(jsonString);
 
-      // تحديث الواجهة
+      // Mise à jour de l'interface
       setState(() {
         _analysisResult = ClassificationResult(
           abcSummary: Map<String, int>.from(rawResult['abcSummary'] ?? {}),
           xyzSummary: Map<String, int>.from(rawResult['xyzSummary'] ?? {}),
           tableResults: List<Map<String, dynamic>>.from(rawResult['tableResults'] ?? []),
-          strategicInsights: rawResult['strategicInsights'] ?? 'لا يوجد رؤى متاحة.',
-          generalRecommendations: rawResult['generalRecommendations'] ?? 'لا يوجد توصيات عامة.',
+          strategicInsights: rawResult['strategicInsights'] ?? 'Aucune analyse disponible.',
+          generalRecommendations: rawResult['generalRecommendations'] ?? 'Aucune recommandation générale disponible.',
         );
         _isLoading = false;
       });
 
     } catch (e) {
-      debugPrint("Gemini API Error: $e");
+      debugPrint("Erreur API Gemini : $e");
       setState(() {
-        _analysisError = "❌ حدث خطأ في التحليل. الخطأ: $e";
+        _analysisError = "❌ Une erreur s'est produite lors de l'analyse. Erreur : $e";
         _isLoading = false;
       });
     }
   }
 
-  // ------------------------- UI Utility Functions -------------------------
+  // ------------------------- Fonctions utilitaires UI -------------------------
 
   void _showSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message, textAlign: TextAlign.right)),
+      SnackBar(content: Text(message)),
     );
   }
 
-  // ------------------------- Modal & Manual Input -------------------------
+  // ------------------------- Modal & Saisie manuelle -------------------------
 
   Future<void> _addManualItem() async {
     final TextEditingController nameController = TextEditingController();
     final TextEditingController valueController = TextEditingController();
-    final TextEditingController demandController = TextEditingController(); // لإدخال 12 رقم مفصول بفاصلة
+    final TextEditingController demandController = TextEditingController();
 
     final result = await showDialog<InventoryItem>(
       context: context,
       builder: (BuildContext context) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: AlertDialog(
-            title: const Text('إضافة منتج يدوياً'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: nameController,
-                    decoration: const InputDecoration(labelText: 'اسم المنتج (P001)'),
+        return AlertDialog(
+          title: const Text('Ajouter un produit manuellement'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Nom du produit (ex. P001)'),
+                ),
+                TextField(
+                  controller: valueController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Valeur annuelle de consommation (DA)'),
+                ),
+                TextField(
+                  controller: demandController,
+                  keyboardType: TextInputType.text,
+                  decoration: const InputDecoration(
+                    labelText: 'Données de demande (12 mois)',
+                    hintText: 'Exemple : 100, 110, 95, 105, 120, ... (saisir 12 valeurs)',
                   ),
-                  TextField(
-                    controller: valueController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'القيمة السنوية للاستهلاك (DAT)'),
-                  ),
-                  TextField(
-                    controller: demandController,
-                    keyboardType: TextInputType.text,
-                    decoration: const InputDecoration(
-                      labelText: 'بيانات الطلب (12 شهرًا)',
-                      hintText: 'مثال: 100, 110, 95, 105, 120, ... (أدخل 12 رقم)',
-                    ),
-                    maxLines: 2,
-                  ),
-                ],
-              ),
+                  maxLines: 2,
+                ),
+              ],
             ),
-            actions: <Widget>[
-              TextButton(
-                child: const Text('إلغاء'),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              ElevatedButton(
-                child: const Text('إضافة'),
-                onPressed: () {
-                  final name = nameController.text.trim();
-                  final value = double.tryParse(valueController.text.trim());
-                  final demandParts = demandController.text.split(',').map((s) => double.tryParse(s.trim())).whereType<double>().toList();
-
-                  if (name.isNotEmpty && value != null && value > 0 && demandParts.length == 12) {
-                    Navigator.of(context).pop(InventoryItem(
-                      product: name,
-                      annualConsumptionValue: value,
-                      monthlyDemand: demandParts,
-                    ));
-                  } else {
-                    _showSnackBar("الرجاء إدخال بيانات صحيحة وكاملة (اسم، قيمة، 12 قيمة طلب).");
-                  }
-                },
-              ),
-            ],
           ),
+          actions: <Widget>[
+            TextButton(
+              child: const Text('Annuler'),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            ElevatedButton(
+              child: const Text('Ajouter'),
+              onPressed: () {
+                final name = nameController.text.trim();
+                final value = double.tryParse(valueController.text.trim());
+                final demandParts = demandController.text.split(',').map((s) => double.tryParse(s.trim())).whereType<double>().toList();
+
+                if (name.isNotEmpty && value != null && value > 0 && demandParts.length == 12) {
+                  Navigator.of(context).pop(InventoryItem(
+                    product: name,
+                    annualConsumptionValue: value,
+                    monthlyDemand: demandParts,
+                  ));
+                } else {
+                  _showSnackBar("Veuillez saisir des données valides et complètes (nom, valeur, 12 valeurs de demande).");
+                }
+              },
+            ),
+          ],
         );
       },
     );
@@ -258,24 +254,22 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
     }
   }
 
-  // ------------------------- WIDGETS (الواجهة) ----------------------------
+  // ------------------------- WIDGETS (Interface) ----------------------------
 
   @override
   Widget build(BuildContext context) {
-    // تحديد الاتجاه من اليمين لليسار (RTL)
     return Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: TextDirection.ltr,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF3F4F6), // خلفية فاتحة
+        backgroundColor: const Color(0xFFF3F4F6),
         appBar: AppBar(
           title: const Text(
-            "أداة تصنيف المخزون ABC/XYZ",
+            "Classificateur de Stock ABC/XYZ",
             style: TextStyle(fontWeight: FontWeight.bold),
           ),
           centerTitle: true,
-          backgroundColor: const Color(0xFF1D4ED8), // لون أزرق لـ SmartStock
+          backgroundColor: const Color(0xFF1D4ED8),
           foregroundColor: Colors.white,
-          // 💡 إضافة زر الرجوع
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.of(context).pop(),
@@ -287,26 +281,26 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 🟦 القسم 1 - إدخال البيانات
+              // 🟦 Section 1 - Saisie des données
               _buildDataInputCard(),
 
               const SizedBox(height: 16),
 
-              // زر التحليل
+              // Bouton d'analyse
               _buildGenerateButton(),
 
               const SizedBox(height: 25),
 
-              // عرض خطأ التحليل (إذا وجد)
+              // Affichage de l'erreur d'analyse (si existante)
               if (_analysisError.isNotEmpty) ...[
                 Text(_analysisError, style: const TextStyle(color: Colors.red, fontSize: 14)),
                 const SizedBox(height: 16),
               ],
 
-              // عرض شريط التحميل
+              // Affichage de l'indicateur de chargement
               if (_isLoading) _buildLoadingIndicator(),
 
-              // 🟩 القسم 2 - ملخص نتائج الذكاء الاصطناعي
+              // 🟩 Section 2 - Résumé des résultats IA
               if (_analysisResult != null && !_isLoading) ...[
                 _buildSummaryCards(_analysisResult!),
                 const SizedBox(height: 25),
@@ -323,7 +317,7 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
     );
   }
 
-  // Widget: إدخال البيانات
+  // Widget : Saisie des données
   Widget _buildDataInputCard() {
     return Card(
       elevation: 4,
@@ -334,30 +328,30 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              "🟦 إدخال بيانات المخزون (Data Input)",
+              "🟦 Saisie des données de stock (Data Input)",
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1F2937)),
             ),
             const Divider(height: 20),
 
-            // خيار الرفع CSV (ملاحظة: يحتاج إلى تنفيذ وظيفة FilePicker)
+            // Option d'import CSV
             _buildActionChip(
-              "✔️ رفع ملف CSV", Icons.upload_file,
-                  () => _showSnackBar("وظيفة رفع CSV تحتاج إلى تهيئة FilePicker."),
+              "✔️ Importer un fichier CSV", Icons.upload_file,
+                  () => _showSnackBar("La fonction d'import CSV nécessite la configuration de FilePicker."),
             ),
             const SizedBox(height: 10),
 
-            // خيار الإدخال اليدوي
+            // Option de saisie manuelle
             _buildActionChip(
-              "➕ إضافة منتج يدوياً", Icons.add, _addManualItem,
+              "➕ Ajouter un produit manuellement", Icons.add, _addManualItem,
               color: Colors.green,
             ),
 
             const SizedBox(height: 15),
 
-            // عرض البيانات المدخلة
-            const Text("المنتجات المدخلة حالياً:", style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4B5563))),
+            // Affichage des données saisies
+            const Text("Produits actuellement saisis :", style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4B5563))),
             _inventoryData.isEmpty
-                ? const Text("لا توجد منتجات مدخلة بعد.", style: TextStyle(color: Colors.red))
+                ? const Text("Aucun produit saisi pour le moment.", style: TextStyle(color: Colors.red))
                 : ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -366,7 +360,7 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
                 final item = _inventoryData[index];
                 return ListTile(
                   title: Text(item.product),
-                  subtitle: Text("القيمة: ${item.annualConsumptionValue} | الطلب: ${item.monthlyDemand.length} شهر"),
+                  subtitle: Text("Valeur : ${item.annualConsumptionValue} | Demande : ${item.monthlyDemand.length} mois"),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete, color: Colors.red),
                     onPressed: () {
@@ -382,14 +376,14 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
     );
   }
 
-  // Widget: زر التحليل
+  // Widget : Bouton d'analyse
   Widget _buildGenerateButton() {
     return ElevatedButton.icon(
       onPressed: _isLoading ? null : _generateAnalysis,
       icon: _isLoading
           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
           : const Icon(Icons.analytics_outlined),
-      label: Text(_isLoading ? "جاري تحليل ABC/XYZ..." : "🤖 تحليل ABC/XYZ"),
+      label: Text(_isLoading ? "Analyse ABC/XYZ en cours..." : "🤖 Analyser ABC/XYZ"),
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFF1D4ED8),
         foregroundColor: Colors.white,
@@ -401,7 +395,7 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
     );
   }
 
-  // Widget: مؤشر التحميل
+  // Widget : Indicateur de chargement
   Widget _buildLoadingIndicator() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -415,19 +409,19 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
         children: [
           CircularProgressIndicator(),
           SizedBox(width: 15),
-          Text("الذكاء الاصطناعي يُصنّف المخزون...", style: TextStyle(color: Color(0xFF1D4ED8))),
+          Text("L'IA est en train de classifier le stock...", style: TextStyle(color: Color(0xFF1D4ED8))),
         ],
       ),
     );
   }
 
-  // Widget: بطاقات الملخص
+  // Widget : Cartes de résumé
   Widget _buildSummaryCards(ClassificationResult result) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          "🔶 ملخص التصنيف (Classification Summary)",
+          "🔶 Résumé de la classification (Classification Summary)",
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1F2937)),
         ),
         const SizedBox(height: 10),
@@ -436,12 +430,12 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
           children: [
             _buildSummaryCard(
               'ABC',
-              'A: ${result.abcSummary['A'] ?? 0} | B: ${result.abcSummary['B'] ?? 0} | C: ${result.abcSummary['C'] ?? 0}',
+              'A : ${result.abcSummary['A'] ?? 0} | B : ${result.abcSummary['B'] ?? 0} | C : ${result.abcSummary['C'] ?? 0}',
               Colors.red.shade700,
             ),
             _buildSummaryCard(
               'XYZ',
-              'X: ${result.xyzSummary['X'] ?? 0} | Y: ${result.xyzSummary['Y'] ?? 0} | Z: ${result.xyzSummary['Z'] ?? 0}',
+              'X : ${result.xyzSummary['X'] ?? 0} | Y : ${result.xyzSummary['Y'] ?? 0} | Z : ${result.xyzSummary['Z'] ?? 0}',
               Colors.orange.shade700,
             ),
           ],
@@ -450,7 +444,7 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
     );
   }
 
-  // Widget: بطاقة ملخص فردية
+  // Widget : Carte de résumé individuelle
   Widget _buildSummaryCard(String title, String subtitle, Color color) {
     return Expanded(
       child: Card(
@@ -471,13 +465,13 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
     );
   }
 
-  // Widget: جدول النتائج
+  // Widget : Tableau des résultats
   Widget _buildTableResults(ClassificationResult result) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          "📜 جدول النتائج التفصيلي (Table of Results)",
+          "📜 Tableau des résultats détaillés (Table of Results)",
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1F2937)),
         ),
         const SizedBox(height: 10),
@@ -487,11 +481,11 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
             columnSpacing: 18,
             dataRowHeight: 60,
             columns: const [
-              DataColumn(label: Text('المنتج', style: TextStyle(fontWeight: FontWeight.bold))),
+              DataColumn(label: Text('Produit', style: TextStyle(fontWeight: FontWeight.bold))),
               DataColumn(label: Text('ABC', style: TextStyle(fontWeight: FontWeight.bold))),
               DataColumn(label: Text('XYZ', style: TextStyle(fontWeight: FontWeight.bold))),
-              DataColumn(label: Text('القيمة السنوية', style: TextStyle(fontWeight: FontWeight.bold))),
-              DataColumn(label: Text('التوصيات', style: TextStyle(fontWeight: FontWeight.bold))),
+              DataColumn(label: Text('Valeur annuelle', style: TextStyle(fontWeight: FontWeight.bold))),
+              DataColumn(label: Text('Recommandations', style: TextStyle(fontWeight: FontWeight.bold))),
             ],
             rows: result.tableResults.map((item) {
               return DataRow(cells: [
@@ -513,7 +507,7 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
     );
   }
 
-  // Helper: بناء شريحة التصنيف
+  // Helper : Construction de la puce de classification
   Widget _buildClassChip(String text, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -529,47 +523,47 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
     );
   }
 
-  // Helper: ألوان فئات ABC
+  // Helper : Couleurs des catégories ABC
   Color _getAbcColor(String classification) {
     switch (classification) {
       case 'A': return Colors.red;
       case 'B': return Colors.amber.shade700;
       case 'C': return Colors.green.shade600;
-      default: return Colors.grey;
+      default:  return Colors.grey;
     }
   }
 
-  // Helper: ألوان فئات XYZ
+  // Helper : Couleurs des catégories XYZ
   Color _getXyzColor(String classification) {
     switch (classification) {
       case 'X': return Colors.blue.shade700;
       case 'Y': return Colors.purple.shade600;
       case 'Z': return Colors.orange.shade700;
-      default: return Colors.grey;
+      default:  return Colors.grey;
     }
   }
 
-  // Widget: الرؤى الاستراتيجية
+  // Widget : Analyses stratégiques
   Widget _buildStrategicInsights(ClassificationResult result) {
     return _buildResultCard(
-      title: "🧠 رؤى الذكاء الاصطناعي (AI Visual Insights)",
+      title: "🧠 Analyses de l'IA (AI Strategic Insights)",
       content: result.strategicInsights,
       icon: Icons.lightbulb_outline,
       color: Colors.blue.shade700,
     );
   }
 
-  // Widget: التوصيات العامة
+  // Widget : Recommandations générales
   Widget _buildGeneralRecommendations(ClassificationResult result) {
     return _buildResultCard(
-      title: "✅ التوصيات العامة والتحسين (General Recommendations)",
+      title: "✅ Recommandations générales et améliorations (General Recommendations)",
       content: result.generalRecommendations,
       icon: Icons.checklist,
       color: Colors.green.shade700,
     );
   }
 
-  // Widget: بناء البطاقة العامة للنتائج
+  // Widget : Construction de la carte de résultats générique
   Widget _buildResultCard({required String title, required String content, required IconData icon, required Color color}) {
     return Card(
       elevation: 3,
@@ -594,7 +588,7 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
             const Divider(height: 15),
             Text(
               content,
-              textAlign: TextAlign.right,
+              textAlign: TextAlign.left,
               style: const TextStyle(fontSize: 14, height: 1.6),
             ),
           ],
@@ -603,7 +597,7 @@ class _StockClassifierScreenState extends State<StockClassifierScreen> {
     );
   }
 
-  // Widget: بناء شريحة الإجراءات
+  // Widget : Construction de la puce d'action
   Widget _buildActionChip(String title, IconData icon, VoidCallback onPressed, {Color color = Colors.blue}) {
     return ActionChip(
       avatar: Icon(icon, color: Colors.white, size: 18),

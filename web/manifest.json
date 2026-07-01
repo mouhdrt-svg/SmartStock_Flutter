@@ -1,11 +1,11 @@
 {
-    "name": "smartstock",
-    "short_name": "smartstock",
+    "name": "DRM-AI",
+    "short_name": "DRM-AI",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "DRM-AI : L'ERP Cloud intelligent qui révolutionne la gestion de votre entreprise grâce à l'IA prédictive.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

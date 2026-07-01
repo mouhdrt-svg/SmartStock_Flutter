@@ -1,5 +1,8 @@
 {
   "projects": {
-    "default": "smartstock-9dc1f"
-  }
+    "default": "drm-manager",
+    "production": "drm-manager"
+  },
+  "targets": {},
+  "etags": {}
 }

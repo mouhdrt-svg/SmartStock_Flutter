@@ -74,7 +74,7 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
     } catch (e) {
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('خطأ في التحليل: $e')),
+        SnackBar(content: Text('Erreur d\'analyse : $e')),
       );
     }
   }
@@ -86,29 +86,30 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
     const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=$apiKey';
 
     final prompt = '''
-أنت محلل خبير في سلاسل التوريد. قم بتحليل أوقات دورة التوريد التالية:
+Vous êtes un expert analyste en chaîne d'approvisionnement. Analysez les délais du cycle d'approvisionnement suivants :
 
-مرحلة الطلب: $order يوم
-مرحلة التسليم: $delivery يوم  
-مرحلة الفحص: $inspection يوم
-مرحلة التخزين: $storage يوم
-إجمالي وقت التنفيذ: $total يوم
+Phase de commande : $order jour(s)
+Phase de livraison : $delivery jour(s)
+Phase d'inspection : $inspection jour(s)
+Phase de stockage : $storage jour(s)
+Délai total d'exécution : $total jour(s)
 
-قدم تحليلاً شاملاً بصيغة JSON يتضمن:
-1. تحديد المرحلة الأبطأ (bottleneck)
-2. تقييم الأداء (excellent/good/medium/poor)
-3. متوسط الوقت لكل مرحلة
-4. ثلاث توصيات لتحسين الأداء
-5. توقع مستقبلي للوقت بعد التحسين
+Fournissez une analyse complète au format JSON comprenant :
+1. Identification de la phase la plus lente (goulot d'étranglement)
+2. Évaluation de la performance (excellent/good/medium/poor)
+3. Durée moyenne par phase
+4. Trois recommandations pour améliorer la performance
+5. Prévision future du délai après amélioration
 
-الرد يجب أن يكون بصيغة JSON فقط مع المفاتيح التالية:
+All text responses (insights, recommendations) must be in FRENCH.
+La réponse doit être en JSON uniquement avec les clés suivantes :
 {
-  "bottleneck": "اسم المرحلة",
-  "bottleneckReason": "سبب البطء",
-  "performance": "excellent/good/medium/poor", 
+  "bottleneck": "Nom de la phase",
+  "bottleneckReason": "Raison du ralentissement",
+  "performance": "excellent/good/medium/poor",
   "averagePerStage": 6.0,
-  "recommendations": ["توصية 1", "توصية 2", "توصية 3"],
-  "forecast": "التوقع المستقبلي",
+  "recommendations": ["Recommandation 1", "Recommandation 2", "Recommandation 3"],
+  "forecast": "Prévision future",
   "improvementPercentage": 15
 }
 ''';
@@ -140,7 +141,7 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
         }
       }
 
-      throw Exception('فشل في الحصول على رد من الذكاء الاصطناعي');
+      throw Exception('Échec de la récupération de la réponse de l\'IA');
     } catch (e) {
       return _getDefaultAnalysis(order, delivery, inspection, storage, total);
     }
@@ -150,10 +151,10 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
       double order, double delivery, double inspection, double storage, double total
       ) {
     final stages = {
-      'الطلب': order,
-      'التسليم': delivery,
-      'الفحص': inspection,
-      'التخزين': storage,
+      'Commande': order,
+      'Livraison': delivery,
+      'Inspection': inspection,
+      'Stockage': storage,
     };
 
     final bottleneck = stages.entries.reduce((a, b) => a.value > b.value ? a : b);
@@ -166,16 +167,16 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
     else performance = 'poor';
 
     return {
-      'bottleneck': 'مرحلة ${bottleneck.key}',
-      'bottleneckReason': 'تستغرق وقتاً طويلاً (${bottleneck.value.toStringAsFixed(1)} يوم)',
+      'bottleneck': 'Phase ${bottleneck.key}',
+      'bottleneckReason': 'Prend trop de temps (${bottleneck.value.toStringAsFixed(1)} jour(s))',
       'performance': performance,
       'averagePerStage': average,
       'recommendations': [
-        'تحسين عمليات مرحلة ${bottleneck.key} لتقليل الوقت',
-        'استخدام نظام طلب آلي لتسريع الموافقة',
-        'تحسين إجراءات الفحص أو استخدام تقنيات الفحص السريع',
+        'Améliorer les opérations de la phase ${bottleneck.key} pour réduire le délai',
+        'Utiliser un système de commande automatisé pour accélérer les validations',
+        'Optimiser les procédures d\'inspection ou adopter des techniques de contrôle rapide',
       ],
-      'forecast': 'بتحسين ${bottleneck.key}، يمكن تقليل وقت التنفيذ إلى حوالي ${(total * 0.85).toStringAsFixed(1)} يوم',
+      'forecast': 'En améliorant la phase ${bottleneck.key}, le délai d\'exécution pourrait être réduit à environ ${(total * 0.85).toStringAsFixed(1)} jour(s)',
       'improvementPercentage': 15,
     };
   }
@@ -197,11 +198,11 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         title: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
             Text('Lead Time Analyzer',
                 style: TextStyle(fontWeight: FontWeight.bold)),
-            Text('محلل وقت التنفيذ في دورة التوريد',
+            Text('Analyseur du délai d\'exécution de la chaîne d\'approvisionnement',
                 style: TextStyle(fontSize: 12)),
           ],
         ),
@@ -252,24 +253,24 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
       child: Form(
         key: _formKey,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.start,
               children: const [
+                Icon(Icons.bar_chart, color: Colors.blue, size: 28),
+                SizedBox(width: 8),
                 Text(
-                  'تحليل دورة التوريد',
+                  'Analyse du cycle d\'approvisionnement',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
-                SizedBox(width: 8),
-                Icon(Icons.bar_chart, color: Colors.blue, size: 28),
               ],
             ),
             const SizedBox(height: 24),
 
             _buildStageCard(
-              title: 'مرحلة الطلب',
-              subtitle: 'الوقت من تقديم الطلب حتى الموافقة',
+              title: 'Phase de commande',
+              subtitle: 'Délai entre la soumission et la validation de la commande',
               icon: Icons.inventory_2_outlined,
               iconColor: Colors.blue,
               controller: _orderController,
@@ -277,8 +278,8 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
             const SizedBox(height: 16),
 
             _buildStageCard(
-              title: 'مرحلة التسليم',
-              subtitle: 'الوقت من الشحن حتى الوصول',
+              title: 'Phase de livraison',
+              subtitle: 'Délai entre l\'expédition et la réception',
               icon: Icons.local_shipping_outlined,
               iconColor: Colors.orange,
               controller: _deliveryController,
@@ -286,8 +287,8 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
             const SizedBox(height: 16),
 
             _buildStageCard(
-              title: 'مرحلة الفحص',
-              subtitle: 'الوقت المستغرق في فحص الجودة',
+              title: 'Phase d\'inspection',
+              subtitle: 'Temps consacré au contrôle qualité',
               icon: Icons.search,
               iconColor: Colors.green,
               controller: _inspectionController,
@@ -295,8 +296,8 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
             const SizedBox(height: 16),
 
             _buildStageCard(
-              title: 'مرحلة التخزين',
-              subtitle: 'الوقت حتى تخزين المنتج نهائياً',
+              title: 'Phase de stockage',
+              subtitle: 'Délai jusqu\'au rangement définitif du produit',
               icon: Icons.warehouse_outlined,
               iconColor: Colors.purple,
               controller: _storageController,
@@ -310,9 +311,8 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'الرجاء إدخال الوقت بالأيام لكل مرحلة من مراحل دورة التوريد *',
+                    '* Veuillez saisir le délai en jours pour chaque phase du cycle d\'approvisionnement',
                     style: TextStyle(fontSize: 12, color: Colors.grey),
-                    textAlign: TextAlign.right,
                   ),
                 ),
               ],
@@ -334,7 +334,7 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
                 child: _isLoading
                     ? const CircularProgressIndicator(color: Colors.white)
                     : const Text(
-                  'تحليل وقت التنفيذ',
+                  'Analyser le délai d\'exécution',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -360,14 +360,23 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
         border: Border.all(color: Colors.grey[200]!),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.start,
             children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: iconColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: iconColor, size: 24),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title,
                         style: const TextStyle(
@@ -380,22 +389,11 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: iconColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: iconColor, size: 24),
-              ),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              const Text('يوم', style: TextStyle(color: Colors.grey)),
-              const SizedBox(width: 12),
               Expanded(
                 child: TextFormField(
                   controller: controller,
@@ -417,15 +415,17 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
-                      return 'مطلوب';
+                      return 'Requis';
                     }
                     if (double.tryParse(value) == null) {
-                      return 'رقم غير صحيح';
+                      return 'Nombre invalide';
                     }
                     return null;
                   },
                 ),
               ),
+              const SizedBox(width: 12),
+              const Text('jour(s)', style: TextStyle(color: Colors.grey)),
             ],
           ),
         ],
@@ -448,20 +448,20 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              const Text(
+                'Résultats de l\'analyse',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
               OutlinedButton.icon(
                 onPressed: _resetForm,
                 icon: const Icon(Icons.refresh),
-                label: const Text('تحليل جديد'),
+                label: const Text('Nouvelle analyse'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-              ),
-              const Text(
-                'نتائج التحليل',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -474,8 +474,8 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
             children: [
               Expanded(
                 child: _buildSummaryCard(
-                  title: 'المتوسط لكل مرحلة',
-                  value: '${average.toStringAsFixed(1)} يوم',
+                  title: 'Moyenne par phase',
+                  value: '${average.toStringAsFixed(1)} j',
                   icon: Icons.trending_up,
                   color: Colors.green,
                 ),
@@ -483,9 +483,9 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: _buildSummaryCard(
-                  title: 'المرحلة الأبطأ',
+                  title: 'Phase la plus lente',
                   value: bottleneck,
-                  subtitle: 'يحتاج إلى تحسين عاجل',
+                  subtitle: 'Nécessite une amélioration urgente',
                   icon: Icons.warning_amber,
                   color: Colors.red,
                 ),
@@ -493,8 +493,8 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: _buildSummaryCard(
-                  title: 'إجمالي وقت التنفيذ',
-                  value: '${total.toStringAsFixed(1)} يوم',
+                  title: 'Délai total d\'exécution',
+                  value: '${total.toStringAsFixed(1)} j',
                   badge: _getPerformanceBadge(performance),
                   icon: Icons.access_time,
                   color: Colors.blue,
@@ -520,7 +520,7 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
           padding: const EdgeInsets.all(16),
           color: Colors.grey[100],
           child: const Text(
-            'Lead Time Analyzer 2025 © - تحسين كفاءة سلسلة التوريد',
+            'Lead Time Analyzer 2025 © - Optimisation de l\'efficacité de la chaîne d\'approvisionnement',
             style: TextStyle(color: Colors.grey, fontSize: 12),
             textAlign: TextAlign.center,
           ),
@@ -543,7 +543,7 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border(
-          right: BorderSide(color: color, width: 4),
+          left: BorderSide(color: color, width: 4),
         ),
         boxShadow: [
           BoxShadow(
@@ -554,22 +554,29 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
         ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(icon, color: color, size: 28),
-              Text(title,
+              Text(
+                title,
                 style: const TextStyle(fontSize: 12, color: Colors.grey),
-                textAlign: TextAlign.right,
               ),
+              Icon(icon, color: color, size: 28),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              Text(
+                value,
+                style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold
+                ),
+              ),
               if (badge != null)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -577,27 +584,22 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
                     color: Colors.orange,
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: Text(badge,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      )),
+                  child: Text(
+                    badge,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
-              Text(value,
-                style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold
-                ),
-                textAlign: TextAlign.right,
-              ),
             ],
           ),
           if (subtitle != null) ...[
             const SizedBox(height: 4),
-            Text(subtitle,
+            Text(
+              subtitle,
               style: TextStyle(fontSize: 10, color: Colors.grey[600]),
-              textAlign: TextAlign.right,
             ),
           ],
         ],
@@ -607,20 +609,20 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
 
   String _getPerformanceBadge(String performance) {
     switch (performance) {
-      case 'excellent': return 'ممتاز';
-      case 'good': return 'جيد';
-      case 'medium': return 'متوسط';
-      case 'poor': return 'ضعيف';
-      default: return 'جيد';
+      case 'excellent': return 'Excellent';
+      case 'good':      return 'Bon';
+      case 'medium':    return 'Moyen';
+      case 'poor':      return 'Faible';
+      default:          return 'Bon';
     }
   }
 
   Widget _buildStageChart(Map<String, dynamic> results) {
     final stages = [
-      {'name': 'الطلب', 'value': results['orderDays'], 'color': Colors.orange},
-      {'name': 'التسليم', 'value': results['deliveryDays'], 'color': Colors.green},
-      {'name': 'الفحص', 'value': results['inspectionDays'], 'color': Colors.red},
-      {'name': 'التخزين', 'value': results['storageDays'], 'color': Colors.grey},
+      {'name': 'Commande',   'value': results['orderDays'],      'color': Colors.orange},
+      {'name': 'Livraison',  'value': results['deliveryDays'],   'color': Colors.green},
+      {'name': 'Inspection', 'value': results['inspectionDays'], 'color': Colors.red},
+      {'name': 'Stockage',   'value': results['storageDays'],    'color': Colors.grey},
     ];
 
     final maxValue = stages.map((s) => s['value'] as double).reduce((a, b) => a > b ? a : b);
@@ -640,10 +642,10 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
         ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'تحليل المراحل',
+            'Analyse des phases',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 20),
@@ -674,6 +676,7 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
                         Text(
                           stage['name'] as String,
                           style: const TextStyle(fontSize: 12),
+                          textAlign: TextAlign.center,
                         ),
                       ],
                     ),
@@ -684,7 +687,7 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'الأيام',
+            'Jours',
             style: TextStyle(fontSize: 10, color: Colors.grey),
           ),
         ],
@@ -708,17 +711,17 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
         ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.start,
             children: const [
+              Icon(Icons.check_circle, color: Colors.green),
+              SizedBox(width: 8),
               Text(
-                'التوصيات والحلول',
+                'Recommandations et solutions',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              SizedBox(width: 8),
-              Icon(Icons.check_circle, color: Colors.green),
             ],
           ),
           const SizedBox(height: 16),
@@ -732,14 +735,6 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
               ),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      entry.value,
-                      style: const TextStyle(fontSize: 14),
-                      textAlign: TextAlign.right,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
                   CircleAvatar(
                     radius: 14,
                     backgroundColor: Colors.blue,
@@ -750,6 +745,13 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                       ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      entry.value,
+                      style: const TextStyle(fontSize: 14),
                     ),
                   ),
                 ],
@@ -771,24 +773,23 @@ class _LeadTimeAnalyzerScreenState extends State<LeadTimeAnalyzerScreen> {
         border: Border.all(color: Colors.blue[200]!),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.start,
             children: const [
+              Icon(Icons.trending_down, color: Colors.blue),
+              SizedBox(width: 8),
               Text(
-                'التوقعات المستقبلية',
+                'Prévisions futures',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              SizedBox(width: 8),
-              Icon(Icons.trending_down, color: Colors.blue),
             ],
           ),
           const SizedBox(height: 12),
           Text(
             aiAnalysis['forecast'],
             style: const TextStyle(fontSize: 14),
-            textAlign: TextAlign.right,
           ),
         ],
       ),

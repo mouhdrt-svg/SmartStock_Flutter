@@ -1,9 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:fl_chart/fl_chart.dart'; // 💡 استيراد مكتبة الرسوم البيانية
-
-// ========================================================================
-// 📈 Vue Prévisions des Ventes (Sales Forecast) - Coder Corrigé et Complet
-// ========================================================================
+import 'package:fl_chart/fl_chart.dart';
 
 class SalesForecastView extends StatelessWidget {
   const SalesForecastView({super.key});
@@ -13,45 +9,39 @@ class SalesForecastView extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Colonne 1 : Graphique principal de prévision
+        // القسم الأيسر: الرسم البياني الكبير
         Expanded(
-          flex: 3,
+          flex: 2,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ✅ استخدام الرسم البياني الحقيقي
               _buildSalesForecastChartCard(),
-
-              const SizedBox(height: 20),
-              // Cartes pour le TOP 5 des produits
+              const SizedBox(height: 25),
               _buildTopProductsCard(),
             ],
           ),
         ),
-
-        const SizedBox(width: 20),
-
-        // Colonne 2 : Indicateurs clés (KPIs)
+        const SizedBox(width: 25),
+        // القسم الأيمن: البطاقات الجانبية
         Expanded(
           flex: 1,
           child: Column(
             children: [
               _buildPredictionCard(
-                title: "Revenus Prévus (30 jours)",
-                value: "25,750 DA",
-                trend: "+15% par rapport à la prévision précédente",
+                title: "Revenus Prévus (30j)",
+                value: "25.4M DA",
+                trend: "+15% via IA",
                 icon: Icons.ssid_chart,
                 color: Colors.blue.shade600,
               ),
-              const SizedBox(height: 15),
+              const SizedBox(height: 20),
               _buildPredictionCard(
-                title: "Objectif du Mois Restant",
+                title: "Objectif de Ventes",
                 value: "750 Unités",
-                trend: "65% de l'objectif total atteint",
+                trend: "65% de l'objectif atteint",
                 icon: Icons.assessment_outlined,
                 color: Colors.green.shade600,
               ),
-              const SizedBox(height: 15),
+              const SizedBox(height: 20),
               _buildAITrendsCard("Stratégies de Vente Suggérées"),
             ],
           ),
@@ -60,32 +50,30 @@ class SalesForecastView extends StatelessWidget {
     );
   }
 
-  // ----------------------------------------------------------------------
-  // 📊 MÉTRODE D'AFFICHAGE DU GRAPHIQUE
-  // ----------------------------------------------------------------------
-
   Widget _buildSalesForecastChartCard() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(25),
       height: 400,
       decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)]),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Évolution Historique et Prévision des Ventes (IA)", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 10),
+          const Text("Prévision des Ventes (Intelligence Artificielle)",
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 30),
           Expanded(
             child: LineChart(
               LineChartData(
-                minX: 0, maxX: 11, minY: 0, maxY: 6, // 12 شهرًا، مبيعات من 0 إلى 6K
+                minX: 0, maxX: 11, minY: 0, maxY: 6,
                 gridData: const FlGridData(show: false),
                 titlesData: _buildChartTitles(),
                 borderData: FlBorderData(show: true, border: Border.all(color: Colors.grey.shade200, width: 1)),
                 lineBarsData: [
-                  // Ligne 1: Ventes Réelles (Historique) - اللون الأزرق
+                  // البيانات الحقيقية (الخط الأزرق)
                   LineChartBarData(
                     spots: const [
                       FlSpot(0, 3), FlSpot(1, 4), FlSpot(2, 3.5), FlSpot(3, 5), FlSpot(4, 4),
@@ -93,33 +81,30 @@ class SalesForecastView extends StatelessWidget {
                     ],
                     isCurved: true,
                     color: Colors.blue.shade700,
-                    barWidth: 3,
-                    isStrokeCapRound: true,
-                    dotData: const FlDotData(show: true),
+                    barWidth: 4,
+                    dotData: const FlDotData(show: false),
                   ),
-                  // Ligne 2: Prévision IA (10 أشهر سابقة + شهران مستقبليان) - اللون البرتقالي المتقطع
+                  // بيانات التوقع (الخط البرتقالي المقطع)
                   LineChartBarData(
                     spots: const [
-                      FlSpot(9, 4.9), FlSpot(10, 5.8), FlSpot(11, 5.2) // التوقعات تبدأ من النقطة الأخيرة
+                      FlSpot(9, 4.9), FlSpot(10, 5.8), FlSpot(11, 5.2)
                     ],
                     isCurved: true,
                     color: Colors.deepOrange.shade400,
-                    barWidth: 3,
-                    isStrokeCapRound: true,
+                    barWidth: 4,
+                    dashArray: [10, 5],
                     dotData: const FlDotData(show: true),
-                    dashArray: [5, 5], // لجعل الخط متقطع
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          // Légende (شرح الألوان)
+          const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _buildLegendItem(Colors.blue.shade700, "Ventes Réelles"),
-              const SizedBox(width: 20),
+              const SizedBox(width: 30),
               _buildLegendItem(Colors.deepOrange.shade400, "Prévision IA"),
             ],
           )
@@ -128,46 +113,24 @@ class SalesForecastView extends StatelessWidget {
     );
   }
 
-  // --- دوال مساعدة للرسم البياني (تم التصحيح هنا) ---
-
-  // ✅ تم استبدال TitlesData بـ FlTitlesData (للتوافق مع أحدث إصدارات fl_chart)
   FlTitlesData _buildChartTitles() {
-    const style = TextStyle(color: Colors.grey, fontSize: 10);
-
     return FlTitlesData(
-      // إخفاء العناوين العلوية واليمنى
       topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
       rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-
-      // محور العناوين اليسرى (Y-axis)
       leftTitles: AxisTitles(
         sideTitles: SideTitles(
           showTitles: true,
-          reservedSize: 30,
-          // تنسيق الأرقام على محور Y (بالآلاف)
-          getTitlesWidget: (value, meta) {
-            if (value % 1 == 0 && value != 0) {
-              return Text('${value.toInt()}K', style: style);
-            }
-            return const Text('');
-          },
+          reservedSize: 40,
+          getTitlesWidget: (value, meta) => Text('${value.toInt()}K', style: const TextStyle(color: Colors.grey, fontSize: 12)),
         ),
       ),
-
-      // محور العناوين السفلية (X-axis)
       bottomTitles: AxisTitles(
         sideTitles: SideTitles(
           showTitles: true,
-          reservedSize: 22,
-          // تسمية الشهور (محور X)
           getTitlesWidget: (value, meta) {
-            switch (value.toInt()) {
-              case 0: return const Text('J-9', style: style);
-              case 3: return const Text('J-6', style: style);
-              case 6: return const Text('J-3', style: style);
-              case 9: return const Text('Mois Actuel', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 10));
-              case 11: return const Text('M+2', style: TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.bold, fontSize: 10));
-            }
+            if (value == 0) return const Text('J-30', style: TextStyle(color: Colors.grey, fontSize: 12));
+            if (value == 9) return const Text('Aujourd\'hui', style: TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.bold));
+            if (value == 11) return const Text('M+1', style: TextStyle(color: Colors.grey, fontSize: 12));
             return const Text('');
           },
         ),
@@ -178,55 +141,34 @@ class SalesForecastView extends StatelessWidget {
   Widget _buildLegendItem(Color color, String text) {
     return Row(
       children: [
-        Container(width: 12, height: 4, color: color),
-        const SizedBox(width: 5),
-        Text(text, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+        Container(width: 15, height: 4, color: color),
+        const SizedBox(width: 10),
+        Text(text, style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold)),
       ],
     );
   }
 
-  // ----------------------------------------------------------------------
-  // 🏷️ المكونات الأخرى
-  // ----------------------------------------------------------------------
-
   Widget _buildTopProductsCard() {
-    final List<String> topProducts = [
-      "Produit A (Forte Demande)",
-      "Produit B (Saison)",
-      "Produit C"
-    ];
-
     return Container(
-      padding: const EdgeInsets.all(20),
-      height: 300,
+      padding: const EdgeInsets.all(25),
+      height: 350,
       decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)
-          ]),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Top 5 des Produits Prévus (Forte Vente)",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 10),
+          const Text("Top Produits Prévus (Prochain Mois)", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 20),
           Expanded(
-            child: ListView.builder(
-              itemCount: topProducts.length,
-              itemBuilder: (context, index) {
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Colors.blue.withOpacity(0.1),
-                    child: Text('${index + 1}',
-                        style: const TextStyle(
-                            color: Colors.blue, fontWeight: FontWeight.bold)),
-                  ),
-                  title: Text(topProducts[index],
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: const Icon(Icons.trending_up, color: Colors.green),
-                );
-              },
+            child: ListView(
+              children: [
+                _buildProductTile("Huile de Table 5L", "1", "95% probabilité"),
+                _buildProductTile("Semoule Extra 10kg", "2", "88% probabilité"),
+                _buildProductTile("Pâtes Spaghettis", "3", "82% probabilité"),
+              ],
             ),
           ),
         ],
@@ -234,42 +176,32 @@ class SalesForecastView extends StatelessWidget {
     );
   }
 
-  Widget _buildPredictionCard(
-      {required String title,
-        required String value,
-        required String trend,
-        required IconData icon,
-        required Color color}) {
+  Widget _buildProductTile(String name, String rank, String prob) {
+    return ListTile(
+      leading: CircleAvatar(backgroundColor: Colors.blue.shade50, child: Text(rank)),
+      title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+      subtitle: Text(prob),
+      trailing: const Icon(Icons.trending_up, color: Colors.green),
+    );
+  }
+
+  Widget _buildPredictionCard({required String title, required String value, required String trend, required IconData icon, required Color color}) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(25),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-              color: color.withOpacity(0.1),
-              blurRadius: 5,
-              offset: const Offset(0, 2))
-        ],
+        borderRadius: BorderRadius.circular(15),
+        boxShadow: [BoxShadow(color: color.withOpacity(0.05), blurRadius: 10)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Text(title,
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-              const SizedBox(width: 8),
-              Icon(icon, color: color, size: 24),
-            ],
-          ),
+          Icon(icon, color: color, size: 35),
+          const SizedBox(height: 15),
+          Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+          Text(title, style: TextStyle(color: Colors.grey.shade600, fontSize: 14)),
           const SizedBox(height: 10),
-          Text(value,
-              style:
-              const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 5),
-          Text(trend, style: TextStyle(fontSize: 12, color: color)),
+          Text(trend, style: TextStyle(color: color, fontWeight: FontWeight.bold)),
         ],
       ),
     );
@@ -277,45 +209,39 @@ class SalesForecastView extends StatelessWidget {
 
   Widget _buildAITrendsCard(String title) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(25),
       decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)
-          ]),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style:
-              const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 15),
-          _buildRecommendationItem(
-              "Lancer une promotion", "Clients VIP", Colors.green),
-          _buildRecommendationItem(
-              "Augmenter les stocks", "Produits de saison", Colors.orange),
-          _buildRecommendationItem(
-              "Cibler les clients perdus", "Segment A", Colors.blue),
+          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 20),
+          _buildRecommendationItem("Lancer une promotion", "Sur les produits de saison", Colors.green),
+          _buildRecommendationItem("Ajuster les prix", "Selon la demande prévue", Colors.orange),
+          _buildRecommendationItem("Optimiser le stock", "Éviter les ruptures", Colors.blue),
         ],
       ),
     );
   }
 
-  Widget _buildRecommendationItem(String action, String item, Color color) {
+  Widget _buildRecommendationItem(String action, String desc, Color color) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Flexible(
-              child: Text(item,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                  overflow: TextOverflow.ellipsis)),
-          const SizedBox(width: 10),
-          Text(action, style: TextStyle(color: color, fontWeight: FontWeight.bold)),
-          const SizedBox(width: 8),
-          Icon(Icons.lightbulb_outline, color: color, size: 18),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(action, style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(desc, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            ],
+          ),
+          const SizedBox(width: 15),
+          Icon(Icons.lightbulb_outline, color: color, size: 24),
         ],
       ),
     );

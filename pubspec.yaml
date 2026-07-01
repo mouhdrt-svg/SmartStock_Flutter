@@ -1,4 +1,4 @@
-name: smartstock
+name: drm_ai
 description: "تطبيق إدارة المخزون الذكي SmartStock"
 publish_to: 'none'
 
@@ -12,16 +12,20 @@ dependencies:
     sdk: flutter
   flutter_localizations: # لدعم التعريب
     sdk: flutter
+  cloud_functions: ^5.6.2
+  shared_preferences: ^2.3.0
+  flutter_launcher_icons: "^0.13.1" # أضف هذا السطر
   cupertino_icons: ^1.0.8
+  file_picker: ^8.1.3
   provider: ^6.0.0
   fl_chart: ^0.68.0
+  path: ^1.8.3
   intl: ^0.20.2
   firebase_core: ^3.3.0
   firebase_auth: ^5.2.0
   cloud_firestore: ^5.0.0
   google_generative_ai: ^0.4.7
   image_picker: ^1.0.4  # لاختيار الصور والفيديو
-  file_picker: ^6.1.1   # لاختيار الملفات
   path_provider: ^2.1.1 # للوصول للملفات
   mime: ^1.0.4          # لمعرفة نوع الملف
   qr_flutter: ^4.1.0
@@ -33,11 +37,18 @@ dependencies:
   # لتصدير Excel
   excel: ^2.1.0
   # لإدارة حفظ الملفات
+  url_launcher: ^6.3.0
   universal_html: ^2.2.4 # يستخدم لتنزيل الملفات في بيئة الويب (Chrome)
+  google_fonts: ^8.0.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+flutter_launcher_icons: ^0.13.1
+android: true
+ios: true
+image_path: "assets/images/app_logo.png"
+
 
 flutter:
   uses-material-design: true
@@ -45,3 +56,5 @@ flutter:
 
   assets:
     - assets/images/profile.png.jpg
+    - assets/images/drm_ai_logo.png
+    - assets/images/drm_ai.jpg

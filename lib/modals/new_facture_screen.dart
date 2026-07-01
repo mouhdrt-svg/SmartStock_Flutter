@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 
 class NewFactureScreen extends StatelessWidget {
-  const NewFactureScreen({super.key});
+  const NewFactureScreen({super.key, required String startMode});
 
   @override
   Widget build(BuildContext context) {
